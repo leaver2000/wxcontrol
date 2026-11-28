@@ -94,6 +94,7 @@ def test_point_sounding_and_series(client):
     assert [s["fhr"] for s in js["steps"]] == [0, 1, 2]
     s0 = js["steps"][0]
     assert len(s0["lev"]["t"]) == len(LEVELS)
+    assert len(s0["lev"]["w"]) == len(LEVELS) and min(s0["lev"]["w"]) < 0  # omega in the column (Pa/s)
     assert s0["parcel"]["sbcape"] > 500 and s0["parcel"]["lcl_p"] < s0["sfc"]["p"]
     assert s0["parcel"]["trace"][0][0] == pytest.approx(s0["sfc"]["p"], abs=0.2)
     hi = client.get("/api/point", params={"model": "hrrr", "lat": 40.0, "lon": -106.0}).json()
