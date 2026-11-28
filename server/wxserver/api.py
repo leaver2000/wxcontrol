@@ -200,7 +200,7 @@ def point(model: str, lat: float, lon: float, run: str | None = None):
     done = [f for f in fhrs if f in a["done"]]
     idx = [fhrs.index(f) for f in done]
     levels = np.asarray(a["levels"], np.float64)
-    col = {v: rg[f"c_{v}"][:, :, j, i][idx] for v in ("z", "t", "td", "u", "v")}
+    col = {v: rg[f"c_{v}"][:, :, j, i][idx] for v in ("z", "t", "td", "u", "v", "w") if f"c_{v}" in rg}
     sf = {k: rg[f"s_{k}"][:, j, i][idx] for k in ("t2m", "td2m", "u10", "v10", "psfc", "mslp", "gust", "prate", "csnow", "tcc", "refc", "sbcape", "mucape", "mlcape", "li")}
     g = mg["grid"]
     hgt = float(g["hgt"][j, i])
@@ -218,7 +218,7 @@ def point(model: str, lat: float, lon: float, run: str | None = None):
             "fhr": f,
             "valid": (init + timedelta(hours=f)).isoformat(),
             "sfc": {"p": r(sf["psfc"][n]), "T": r(sf["t2m"][n]), "Td": r(sf["td2m"][n]), "u": r(sf["u10"][n]), "v": r(sf["v10"][n]), "gust": r(sf["gust"][n]), "mslp": r(sf["mslp"][n]), "pr": r(sf["prate"][n], 3), "snow": bool(sf["csnow"][n] >= 0.5), "tcc": r(sf["tcc"][n]), "refc": r(sf["refc"][n], 1)},
-            "lev": {k: [r(x) for x in col[k][n]] for k in ("z", "t", "td", "u", "v")},
+            "lev": {k: [r(x, 3 if k == "w" else 2) for x in col[k][n]] for k in col},
             "parcel": parcels[n],
         })
     return {

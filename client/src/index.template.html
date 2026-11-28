@@ -89,6 +89,16 @@ button,select{font:inherit;color:inherit}
 footer{padding:4px max(2vw,12px) 24px;font-size:13px;color:var(--mute);max-width:1100px}
 footer details{margin-top:6px}footer summary{cursor:pointer;color:var(--ink)}
 footer code{font-size:12px}
+.scene{padding:0 max(2vw,12px) 12px}.scene .card{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:12px}
+.scene .ch{grid-column:1/-1}#sceneFig{position:relative;height:460px;border-radius:8px;overflow:hidden;background:#0b1015;cursor:grab;touch-action:none}
+#c3d{width:100%;height:100%;display:block}#hud{position:absolute;left:10px;top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 2px #000a;pointer-events:none}#hud .warn{color:#ffd166}
+#scMsg{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5dc;font-size:14px;padding:20px;text-align:center}
+#wxState{display:flex;flex-direction:column;gap:10px;font-size:13px;min-width:0}#wxState .cat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#wxState .pill{color:#fff;font-weight:700;border-radius:999px;padding:3px 10px;letter-spacing:.04em}#wxState .metar small{display:block;color:var(--mute);margin-bottom:3px}
+#wxState code{display:block;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f1f4f6,#0b1015);border:1px solid var(--line);border-radius:6px;padding:6px 8px;white-space:normal;word-break:break-word}
+.wxt{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.wxt th,.wxt td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}.wxt th{color:var(--mute);font-weight:600;font-size:12px}.wxt .num{text-align:right}.wxt small{display:block;color:var(--mute)}
+#wxState .facts{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mute)}#scJson{width:100%;height:160px;font:12px ui-monospace,monospace}
+@media(max-width:1000px){.scene .card{grid-template-columns:minmax(0,1fr)}#sceneFig{height:380px}}
 @media(max-width:1000px){.lower{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.ladder{display:none}.layers{display:flex;flex-direction:row;flex-wrap:wrap;top:auto;bottom:150px;right:8px;left:8px;justify-content:center}.layers .lcol{display:contents}.layers .lh,.layers .ovx{display:none}.layers hr{display:none}.layers button{padding:6px 9px;font-size:13px}.when{bottom:auto;top:60px}.chip{flex:1 1 140px}.chip span{font-size:14px;white-space:normal}.map{height:72vh}.fig{height:520px}#metFig{height:640px}}
 @media(prefers-reduced-motion:reduce){.chip.flash{animation:none}}
@@ -131,6 +141,16 @@ footer code{font-size:12px}
       <div class="ctl"><button class="btn" id="play" aria-pressed="false">Play</button></div></div>
     <div class="fig" id="metFig" tabindex="0" aria-label="Meteogram. Click or drag to set time; in the cross-section, the vertical position sets the level. Arrow keys step time and level."><canvas id="cMet"></canvas><canvas id="cMetO"></canvas></div>
     <div class="hint">Click or drag anywhere to set <b>T</b>. In the time–height panel, the height you click also sets <b>Z</b>. Keys: <kbd>←</kbd> <kbd>→</kbd> time, <kbd>↑</kbd> <kbd>↓</kbd> level.</div>
+  </article>
+</section>
+
+<section class="scene">
+  <article class="card">
+    <div class="ch"><h2>3D scene</h2><span class="sub">Procedural weather at the selected point, time and level</span>
+      <div class="ctl"><button class="btn" id="scCopy">Copy CIGI JSON</button></div></div>
+    <div id="sceneFig" tabindex="0" aria-label="3D view of the weather at the selected point. Drag or use the arrow keys to look around; scroll to zoom."><canvas id="c3d"></canvas><div id="hud"></div><div id="scMsg">Loading the 3D view…</div></div>
+    <div id="wxState" aria-live="polite"></div>
+    <textarea id="scJson" hidden readonly aria-label="Weather control JSON"></textarea>
   </article>
 </section>
 
@@ -234,7 +254,7 @@ function synthColumn(lon,lat,t){
   const key=lon.toFixed(3)+','+lat.toFixed(3)+','+t;let r=colCache.get(key);if(r)return r;
   const c=ctx(lon,lat,t),d=0.5,cE=ctx(lon+d,lat,t),cW=ctx(lon-d,lat,t),cN=ctx(lon,lat+d,t),cS=ctx(lon,lat-d,t);
   const mslp=mslpC(c),ps=mslp*Math.exp(-c.h/8200);
-  const lev=PL_SYN.map(p=>{const L=lvl(c,p,ps);const w=capw(fric(...geo(zTot(cE,p),zTot(cW,p),zTot(cN,p),zTot(cS,p),lat,d),L.zagl,c.land));L.u=w[0];L.v=w[1];return L});
+  const lev=PL_SYN.map(p=>{const L=lvl(c,p,ps);L.w=omegaP(c,p);const w=capw(fric(...geo(zTot(cE,p),zTot(cW,p),zTot(cN,p),zTot(cS,p),lat,d),L.zagl,c.land));L.u=w[0];L.v=w[1];return L});
   const w0=fric(...geo(zTot(cE,1000),zTot(cW,1000),zTot(cN,1000),zTot(cS,1000),lat,d),0,c.land);
   const s=sfcState(c,ps,w0[0],w0[1]);
   const cfs=lev.filter(L=>!L.bg).map(L=>L.cf);
@@ -292,7 +312,7 @@ function fetchPoint(k,lat,lon){if(SRC.pending.has(k))return;SRC.pending.add(k);s
     .finally(()=>{SRC.pending.delete(k);if(SRC.points.size>30)SRC.points.delete(SRC.points.keys().next().value);sk.over=1;mt.base=mt.over=1;chips();sched()})}
 function pointToCols(js){const byF=new Map(js.steps.map(s=>[s.fhr,s]));
   return STEPS.map(f=>{const s=byF.get(f);if(!s)return null;const d=new Date(s.valid),sh=((d.getUTCHours()+js.lon/15)%24+24)%24,ps=nn(s.sfc.p),h=nn(js.h);
-    const lev=js.levels.map((p,j)=>{const T=nn(s.lev.t[j]),Td=nn(s.lev.td[j]),z=nn(s.lev.z[j]),rh=rhf(T,Td);return{p,z,zagl:Math.max(0,z-h),T,Td,rh,cf:cloudF(rh),u:nn(s.lev.u[j]),v:nn(s.lev.v[j]),bg:p>ps}});
+    const lev=js.levels.map((p,j)=>{const T=nn(s.lev.t[j]),Td=nn(s.lev.td[j]),z=nn(s.lev.z[j]),rh=rhf(T,Td);return{p,z,zagl:Math.max(0,z-h),T,Td,rh,cf:cloudF(rh),u:nn(s.lev.u[j]),v:nn(s.lev.v[j]),w:s.lev.w?nn(s.lev.w[j]):NaN,bg:p>ps}});
     const T=nn(s.sfc.T),Td=nn(s.sfc.Td);
     return{lon:js.lon,lat:js.lat,t:f,h,ps,mslp:nn(s.sfc.mslp),sh,srv:s.parcel,lev,
       sfc:{p:ps,z:h,zagl:0,T,Td,u:nn(s.sfc.u),v:nn(s.sfc.v),rh:rhf(T,Td),gust:nn(s.sfc.gust),pr:nn(s.sfc.pr)||0,snow:!!s.sfc.snow,tcc:nn(s.sfc.tcc)||0,refc:nn(s.sfc.refc)}}})}
@@ -805,6 +825,7 @@ async function refreshCatalog(first){
   fillRuns();if(r.fhrs.length!==STEPS.length){const t=S.t;STEPS=r.fhrs.slice();NT=STEPS.length;SRC.points.clear();document.getElementById('runInfo').textContent=`${m.name} · init ${fmtInit(r.init)} · ${PL.length} levels · ${fT(0)}–${fT(NT-1)}${r.fhrs.length<r.planned.length?' (ingesting)':''}`;S.t=clamp(t,0,NT-1);mt.base=mt.over=sk.over=1;mapDirty.grid=1;chips();sched()}}
 if(location.protocol.startsWith('http'))refreshCatalog(true).then(()=>setInterval(()=>refreshCatalog(false),60000));
 window.__wx={S,setState,column,grid,parcel,SRC,applySource};
+/*SCENE3D*/
 }
 </script>
 </body>

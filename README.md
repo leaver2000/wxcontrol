@@ -1,10 +1,11 @@
 # wxcontrol: Wx Analysis Console
 
-A weather analysis platform with three linked views:
+A weather analysis platform with four linked views:
 
 - **Map**, in the style of windy.com: color-filled fields (wind, temperature, humidity, clouds, rain/snow, CAPE, composite reflectivity), animated wind particles, and labelled height contours or isobars.
 - **Skew-T log-P**, styled after Air Force operational weather squadron products: temperature, dewpoint, a surface parcel with CAPE/CIN shading, LCL/LFC/EL, wind barbs, a hodograph and stability indices.
 - **Meteogram**: a time–height cross-section (RH, isotherms, wind) above panels for 2 m T/Td, 10 m wind and gust, MSLP, and precipitation with cloud cover.
+- **3D scene** (Three.js): a procedural view of the weather at the selected point, time and level. The model column is reduced to categorical weather organised like CIGI 3.3 Weather Control layers (ground fog, up to three cloud layers typed St/Sc/Ns/As/Ac/Cs/Ci/Cc/Cu/Cb, rain/snow/sleet/hail), and the scene is drawn only from those layers: sky and sun from the valid time, puff clouds drifting with the layer wind, precipitation, lightning, and visibility fog. The camera sits at the selected level. A panel shows the flight category, a model-derived METAR-style line and the layer table; **Copy CIGI JSON** exports the layers.
 
 All three views share one cursor in **X Y Z T**:
 
@@ -13,6 +14,7 @@ All three views share one cursor in **X Y Z T**:
 | Map       | Y X      | Click a point, or choose a station |
 | Skew-T    | Z        | Click or drag vertically; ↑ ↓ when focused |
 | Meteogram | T, Z     | Click or drag for T; height in the time–height panel sets Z; ← → (Shift = 6 h), ↑ ↓, Play |
+| 3D scene  | view only | Follows X Y Z T; drag or arrow keys to look around, wheel to zoom |
 
 ## Architecture
 
@@ -75,7 +77,7 @@ python -m tests.devstack       # same pipeline, then serves API + client on http
 
 `tests/fakenoaa.py` writes real GRIB2 files (Lambert conformal, encoded with ecCodes) with wgrib2-style `.idx` sidecars and serves them over HTTP with Range support. The pipeline under test is the one that runs against NOAA.
 
-The client is `client/src/index.template.html`. Run `node client/tools/build.js` to inline the basemap into `client/index.html`.
+The client is `client/src/index.template.html`. Run `node client/tools/build.js` to inline the basemap and `client/src/scene3d.js` into `client/index.html`. The 3D view imports Three.js 0.187.0 from `client/vendor/` (the Docker build puts it there; locally, `npm i three@0.187.0` and copy `build/three.module.js` and `build/three.core.js`), falling back to the jsDelivr CDN. Serve the client over HTTP; module imports do not work from `file://`.
 
 ## Notes
 
