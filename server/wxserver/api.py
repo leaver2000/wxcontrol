@@ -6,6 +6,10 @@ GET /api/map    model run fhr level  fields resampled from the native grid onto 
                 bands bbox res       grid; float32 little-endian, base64 per band
 GET /api/point  model run lat lon    every stored forecast hour at the nearest grid point: the
                                      column, surface values, nzthermo parcel analysis and sun position
+GET /api/obs/map    products time [tol] [bbox] [res]   MRMS grids nearest a time (block max; mean for precip rate)
+GET /api/obs/point  lat lon [radius_km]               MRMS time series at a point (max within the radius)
+GET /api/probsevere time [tol]                        ProbSevere v3 storm objects nearest a time
+GET /api/probsevere/track id                          one storm object's history across the stored times
 GET /api/solar  valid res bands      subsolar point and sun elevation/azimuth on a global grid
                                      (torch_spa when installed, else NumPy; see solar.py)
 """
@@ -13,8 +17,10 @@ GET /api/solar  valid res bands      subsolar point and sun elevation/azimuth on
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import threading
+import warnings
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
@@ -24,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from scipy.spatial import cKDTree
 
-from . import solar, thermo
+from . import mrms, solar, thermo
 from .config import get_settings
 from .store import WxStore, parse_run
 
@@ -104,7 +110,7 @@ def health():
 
 @app.get("/api/catalog")
 def catalog():
-    return {"models": store().catalog()}
+    return {"models": store().catalog(), "obs": obs_catalog()}
 
 
 SFC_BANDS = {"t": "s_t2m", "td": "s_td2m", "u": "s_u10", "v": "s_v10", "iso": "s_mslp", "cf": "s_tcc", "pr": "s_prate", "sn": "s_csnow", "refc": "s_refc", "gust": "s_gust", "psfc": "s_psfc", "sbcape": "s_sbcape", "sbcin": "s_sbcin", "mucape": "s_mucape", "mlcape": "s_mlcape", "lcl": "s_lcl", "li": "s_li"}
@@ -253,6 +259,148 @@ def solar_field(valid: str, res: float = Query(1.0, ge=0.1, le=10.0), bands: str
         "valid": t.astimezone(timezone.utc).isoformat(), "engine": solar.ENGINE, "subsolar": {"lat": round(slat, 3), "lon": round(slon, 3)},
         "lon0": lon0, "lat0": lat0, "dlon": res, "dlat": res, "nx": len(lons), "ny": len(lats), "bands": out,
     }
+
+
+# ------------------------------------------------------------------ observations (MRMS, ProbSevere)
+def _obs():
+    try:
+        return store().reader()["obs"]
+    except KeyError:
+        return None
+
+
+def _iso(ts: int) -> str:
+    return datetime.fromtimestamp(int(ts), timezone.utc).isoformat()
+
+
+def _obs_slots(og) -> list[tuple[int, int]]:
+    """(epoch seconds, slot) for the slots inside the retention window, oldest first."""
+    t = og["times"][:]
+    if not t.any():
+        return []
+    newest = int(t.max())
+    keep = newest - int(settings.mrms_retain_hours * 3600)
+    return sorted((int(x), i) for i, x in enumerate(t) if x and x > keep - 1)
+
+
+def obs_catalog() -> dict | None:
+    og = _obs()
+    if og is None:
+        return None
+    a = dict(og.attrs)
+    sl = _obs_slots(og)
+    nps = og["nps"][:]
+    g = a["grid"]
+    return {
+        "source": "MRMS (noaa-mrms-pds)", "every_min": a["every_min"],
+        "times": [_iso(t) for t, _ in sl], "probsevere": [int(nps[i]) for _, i in sl],
+        "products": [{"key": k, "name": mrms.PRODUCTS[k][2], "units": mrms.PRODUCTS[k][1]} for k in a["products"]],
+        "bbox": [g["lon0"] - g["dlon"] / 2, g["lat0"] - g["dlat"] / 2, g["lon0"] + (g["nx"] - 0.5) * g["dlon"], g["lat0"] + (g["ny"] - 0.5) * g["dlat"]],
+        "res": g["dlon"],
+    }
+
+
+def _obs_pick(og, time: str, tol: float) -> tuple[int, int]:
+    try:
+        want = datetime.fromisoformat(time.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(400, "time must be ISO 8601") from None
+    want = want if want.tzinfo else want.replace(tzinfo=timezone.utc)
+    sl = _obs_slots(og)
+    if not sl:
+        raise HTTPException(404, "no MRMS data stored")
+    t, i = min(sl, key=lambda x: abs(x[0] - want.timestamp()))
+    if abs(t - want.timestamp()) > tol * 60:
+        raise HTTPException(404, f"no MRMS sample within {tol:g} min of {want.isoformat()}")
+    return t, i
+
+
+@app.get("/api/obs/map")
+def obs_map(time: str, products: str = "refl", tol: float = Query(20, ge=0, le=180),
+            lon0: float | None = None, lat0: float | None = None, lon1: float | None = None, lat1: float | None = None, res: float | None = None):
+    og = _obs()
+    if og is None:
+        raise HTTPException(404, "no MRMS data stored")
+    a = dict(og.attrs)
+    g = a["grid"]
+    t, slot = _obs_pick(og, time, tol)
+    bb = obs_catalog()["bbox"]
+    lon0, lat0, lon1, lat1 = (bb[0] if lon0 is None else lon0), (bb[1] if lat0 is None else lat0), (bb[2] if lon1 is None else lon1), (bb[3] if lat1 is None else lat1)
+    i0 = int(np.clip(np.floor((lon0 - g["lon0"]) / g["dlon"]), 0, g["nx"] - 1)); i1 = int(np.clip(np.ceil((lon1 - g["lon0"]) / g["dlon"]) + 1, i0 + 1, g["nx"]))
+    j0 = int(np.clip(np.floor((lat0 - g["lat0"]) / g["dlat"]), 0, g["ny"] - 1)); j1 = int(np.clip(np.ceil((lat1 - g["lat0"]) / g["dlat"]) + 1, j0 + 1, g["ny"]))
+    k = max(1, int(round((res or 0) / g["dlon"])))
+    while ((i1 - i0) // k) * ((j1 - j0) // k) > settings.max_map_cells:
+        k += 1
+    bands = {}
+    for key in (b.strip() for b in products.split(",") if b.strip()):
+        if key not in a["products"]:
+            raise HTTPException(400, f"unknown product {key} (have {', '.join(a['products'])})")
+        bands[key] = _b64(mrms.block(og[key][slot, j0:j1, i0:i1], k, k, mrms.PRODUCTS[key][3]))
+    ny, nx = (j1 - j0) // k, (i1 - i0) // k
+    h = (k - 1) / 2
+    return {"valid": _iso(t), "lon0": g["lon0"] + (i0 + h) * g["dlon"], "lat0": g["lat0"] + (j0 + h) * g["dlat"],
+            "dlon": g["dlon"] * k, "dlat": g["dlat"] * k, "nx": nx, "ny": ny, "bands": bands}
+
+
+@app.get("/api/obs/point")
+def obs_point(lat: float, lon: float, radius_km: float = Query(5.0, ge=0, le=50)):
+    og = _obs()
+    if og is None:
+        raise HTTPException(404, "no MRMS data stored")
+    a = dict(og.attrs)
+    g = a["grid"]
+    j = int(round((lat - g["lat0"]) / g["dlat"])); i = int(round((lon - g["lon0"]) / g["dlon"]))
+    if not (0 <= j < g["ny"] and 0 <= i < g["nx"]):
+        raise HTTPException(404, "point outside the MRMS domain")
+    rj = int(np.ceil(radius_km / (111.2 * g["dlat"]))); ri = int(np.ceil(radius_km / (111.2 * g["dlon"] * max(0.2, np.cos(np.radians(lat))))))
+    js, is_ = slice(max(0, j - rj), j + rj + 1), slice(max(0, i - ri), i + ri + 1)
+    sl = _obs_slots(og)
+    idx = [s for _, s in sl]
+    out = {"lat": g["lat0"] + j * g["dlat"], "lon": g["lon0"] + i * g["dlon"], "radius_km": radius_km, "times": [_iso(t) for t, _ in sl]}
+    for key in a["products"]:
+        win = og[key].oindex[idx, js, is_] if idx else np.zeros((0, 1, 1), np.float32)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # windows with no coverage stay NaN
+            v = np.nanmean(win, axis=(1, 2)) if mrms.PRODUCTS[key][3] == "mean" else np.nanmax(win, axis=(1, 2))
+        out[key] = [None if not np.isfinite(x) else round(float(x), 4 if key == "rot" else 2) for x in v]
+    return out
+
+
+@lru_cache(maxsize=64)
+def _ps_doc(slot: int, t: int) -> dict:
+    og = _obs()
+    raw = str(og["ps"][slot]) if og is not None else ""
+    return json.loads(raw) if raw else {"features": []}
+
+
+@app.get("/api/probsevere")
+def probsevere(time: str, tol: float = Query(20, ge=0, le=180)):
+    og = _obs()
+    if og is None:
+        raise HTTPException(404, "no MRMS data stored")
+    t, slot = _obs_pick(og, time, tol)
+    if int(og["nps"][slot]) < 0:
+        raise HTTPException(404, "no ProbSevere file for that time")
+    d = _ps_doc(slot, t)
+    return {"valid": _iso(t), "file": d.get("file"), "product": d.get("product"), "features": d["features"]}
+
+
+@app.get("/api/probsevere/track")
+def probsevere_track(id: str):
+    og = _obs()
+    if og is None:
+        raise HTTPException(404, "no MRMS data stored")
+    nps = og["nps"][:]
+    rows = []
+    for t, slot in _obs_slots(og):
+        if nps[slot] < 0:
+            continue
+        f = next((f for f in _ps_doc(slot, t)["features"] if f["id"] == id), None)
+        if f:
+            rows.append({"valid": _iso(t), **{k: f.get(k) for k in ("ps", "hail", "wind", "tor", "lat", "lon", "mesh_in", "compref", "maxllaz", "u", "v")}})
+    if not rows:
+        raise HTTPException(404, f"storm object {id} not found in the stored times")
+    return {"id": id, "track": rows}
 
 
 def run_time(rk: str) -> datetime:

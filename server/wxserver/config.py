@@ -25,7 +25,17 @@ class Settings(BaseSettings):
     s3_conditional_writes: bool = True
 
     # --- sources ----------------------------------------------------------------------------
-    models: str = "hrrr,rrfs,era5"
+    models: str = "hrrr,rrfs,era5,mrms"
+    # MRMS radar mosaics + ProbSevere v3 (noaa-mrms-pds). Files are found by listing these prefixes.
+    mrms_base_url: str = "https://noaa-mrms-pds.s3.amazonaws.com"
+    mrms_prefix: str = "CONUS/{product}/{date}/"
+    probsevere_prefixes: str = "ProbSevere/{date}/,ProbSevere/PROBSEVERE/{date}/"  # first that has files wins
+    mrms_products: str = "refl,prate,mesh,rot"
+    mrms_every_min: int = 10  # sample the file nearest each 10-minute mark
+    mrms_retain_hours: float = 6.0
+    mrms_stride: int = 2  # 0.01° native; 2 = 0.02°, block max (mean for precip rate)
+    mrms_latency_min: int = 4
+    probsevere: bool = True
     # ERA5 from ARCO-ERA5 (public, anonymous). A local path or http(s) URL to a Zarr store also works.
     era5_url: str = "gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
     era5_hours: str = "0,6,12,18"  # analysis hours stored per day
@@ -68,7 +78,10 @@ class Settings(BaseSettings):
         return sorted((float(x) for x in s.split(",") if x.strip()), reverse=True)
 
     def grib_models(self) -> list[str]:
-        return [m for m in self.model_list() if m != "era5"]
+        return [m for m in self.model_list() if m not in ("era5", "mrms")]
+
+    def mrms_product_list(self) -> list[str]:
+        return [p.strip() for p in self.mrms_products.split(",") if p.strip()]
 
     def model_list(self) -> list[str]:
         return [m.strip().lower() for m in self.models.split(",") if m.strip()]

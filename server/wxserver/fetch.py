@@ -36,6 +36,21 @@ class Fetcher:
                     await asyncio.sleep(2**attempt)
         return None
 
+    async def content(self, url: str) -> bytes | None:
+        """Whole object as bytes, or None if it does not exist."""
+        async with self.sem:
+            for attempt in range(3):
+                try:
+                    r = await self.client.get(url)
+                    if r.status_code in (403, 404):
+                        return None
+                    r.raise_for_status()
+                    return r.content
+                except httpx.TransportError as e:
+                    log.warning("GET %s failed (%s), retry %d", url, e, attempt + 1)
+                    await asyncio.sleep(2**attempt)
+        return None
+
     async def _range(self, url: str, start: int, end: int | None) -> bytes:
         hdr = {"Range": f"bytes={start}-{'' if end is None else end}"}
         async with self.sem:
