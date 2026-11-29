@@ -115,3 +115,9 @@ def test_solar_endpoint(client):
     assert -22 < js["subsolar"]["lat"] < -21 and -4 < js["subsolar"]["lon"] < -2
     assert np.nanmax(el) > 88 and np.nanmin(el) < -88
     assert client.get("/api/solar", params={"valid": "noon"}).status_code == 400
+
+
+def test_cache_headers(client):
+    assert client.get("/api/map", params={"model": "era5", "fhr": 0, "bands": "t"}).headers["cache-control"] == "public, max-age=60"
+    assert client.get("/api/catalog").headers["cache-control"] == "no-store"
+    assert client.get("/api/map", params={"model": "nope", "fhr": 0}).headers.get("cache-control") == "no-store"

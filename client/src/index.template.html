@@ -73,6 +73,30 @@ button,select{font:inherit;color:inherit}
 .psfacts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0}.psfacts dt{font-size:11px;opacity:.7}.psfacts dd{margin:0;font-variant-numeric:tabular-nums}
 .pscard details{margin:4px 0}.pscard pre{white-space:pre-wrap;font-size:11px;margin:4px 0}.pssub{font-weight:600;margin-top:6px}.pslow,.psnote{opacity:.7;font-size:12px;margin:4px 0}
 .pskey{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.85}.pskey span[style]::before{content:"";display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;background:var(--c)}
+.winctl{display:flex;gap:6px;align-items:center;margin-left:auto}
+.winctl .lay{position:relative}
+.lmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:270px;padding:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;border-radius:10px}
+.lmenu button{text-align:left;background:none;border:0;color:inherit;padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
+.lmenu button:hover,.lmenu button:focus-visible{background:rgba(127,127,127,.18)}
+.lmh{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.65;padding:6px 8px 2px}
+.lmrow{display:flex}.lmrow button:first-child{flex:1}.lmx{width:28px;text-align:center!important}.lmnote{font-size:12px;opacity:.7;margin:6px 8px 2px;max-width:260px}
+#linkBtn[aria-pressed=false]{background:#7a4b00;color:#fff;border-color:#7a4b00}
+.popped{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px max(2vw,12px);background:var(--panel);border-bottom:1px solid var(--line);font-size:13px}
+.pchip{display:inline-flex;gap:8px;align-items:center}
+.btn.sm{padding:2px 8px;font-size:12px}
+.popbtn{font-size:14px;line-height:1.2}
+.map .mappop{right:12px;bottom:12px;padding:4px 9px}
+.lower.one{grid-template-columns:minmax(0,1fr)}
+body.solo footer,body.solo .popbtn{display:none}
+body.solo .top{padding:6px max(1.5vw,10px);gap:6px 12px}body.solo .brand h1{font-size:15px}body.solo .brand small,body.solo .chip small{display:none}body.solo .chip{padding:4px 8px}
+body.solo .ch .sub,body.solo .hint{display:none}
+@media(max-width:1000px){body.solo.solo-many .lower .fig,body.solo.solo-many #globeFig,body.solo.solo-many #sceneFig{height:calc((100dvh - var(--hdr))/2 - 90px)}}
+body.solo{--hdr:64px}
+body.solo .map{height:calc(100dvh - var(--hdr))}
+body.solo .lower,body.solo .globe,body.solo .scene{padding-top:10px}
+body.solo .lower .fig{height:calc(100dvh - var(--hdr) - 150px)}
+body.solo #globeFig,body.solo #sceneFig{height:calc(100dvh - var(--hdr) - 130px)}
+body.solo.solo-many .lower .fig,body.solo.solo-many #globeFig,body.solo.solo-many #sceneFig{height:calc(100dvh - var(--hdr) - 200px)}
 .when{left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;font-size:14px;white-space:nowrap;text-align:center}
 .when b{color:#fff;font-weight:600}.when small{display:block;font-size:12px;color:#9fb0bc}
 .pin{position:absolute;z-index:2;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,46,126,.25);box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
@@ -139,9 +163,15 @@ footer code{font-size:12px}
     <div class="chip" id="chipZ"><b>Z</b><span id="vZ">—</span><small>set on the Skew-T or meteogram</small></div>
     <div class="chip" id="chipT"><b>T</b><span id="vT">—</span><small>set on the meteogram</small></div>
   </div>
+  <div class="winctl">
+    <button class="btn" id="linkBtn" type="button" aria-pressed="true">Linked</button>
+    <div class="lay"><button class="btn" id="layoutBtn" type="button" aria-haspopup="true" aria-expanded="false">Windows</button><div class="lmenu glass" id="layoutMenu" hidden></div></div>
+    <button class="btn" id="dockSelf" type="button" hidden title="Close this window and show this view in the main window again">Dock back</button>
+  </div>
 </header>
+<div class="popped" id="popped" hidden aria-live="polite"></div>
 
-<section class="map" id="map" aria-label="Weather map. Click to choose the point for the Skew-T and meteogram.">
+<section class="map" id="map" data-view="map" aria-label="Weather map. Click to choose the point for the Skew-T and meteogram.">
   <canvas id="cField"></canvas><canvas id="cPart"></canvas><canvas id="cLines"></canvas>
   <div class="pin" id="pin"></div>
   <div class="bubble glass" id="bubble"></div>
@@ -157,7 +187,7 @@ footer code{font-size:12px}
   <div class="ov pscard glass" id="psCard" hidden tabindex="-1" role="dialog" aria-label="ProbSevere storm object"></div>
 </section>
 
-<section class="globe">
+<section class="globe" data-view="globe">
   <article class="card">
     <div class="ch"><h2>Globe</h2><span class="sub">The map's field and products on a rotating Earth, with day and night. The globe sets <b>Y X</b>, <b>Z</b> and <b>T</b>.</span></div>
     <div id="globeFig" tabindex="0" role="application" aria-roledescription="globe" aria-label="Globe. Drag to rotate, scroll to zoom, click to choose the point. Drag the pink handle on the level stalk to set the level, and drag around the ring to set the time. Keys: arrows rotate, plus and minus zoom, Page Up and Page Down change level, left and right square brackets change time, Enter picks the point at the centre, Home flies to the selected point.">
@@ -172,13 +202,13 @@ footer code{font-size:12px}
 </section>
 
 <section class="lower">
-  <article class="card">
+  <article class="card" data-view="skewt">
     <div class="ch"><h2>Skew-T log-P</h2><span class="sub" id="skSub"></span></div>
     <div class="fig" id="skewFig" tabindex="0" aria-label="Skew-T diagram. Click or drag vertically, or use the up and down arrow keys, to set the level."><canvas id="cSkew"></canvas><canvas id="cSkewO"></canvas></div>
     <div class="hint">Click or drag up and down to set <b>Z</b>. With the chart focused, <kbd>↑</kbd> <kbd>↓</kbd> step through levels.</div>
     <div class="idx" id="idx"></div>
   </article>
-  <article class="card">
+  <article class="card" data-view="meteogram">
     <div class="ch"><h2>Meteogram</h2><span class="sub" id="mtSub"></span>
       <div class="ctl"><button class="btn" id="play" aria-pressed="false">Play</button></div></div>
     <div class="fig" id="metFig" tabindex="0" aria-label="Meteogram. Click or drag to set time; in the cross-section, the vertical position sets the level. Arrow keys step time and level."><canvas id="cMet"></canvas><canvas id="cMetO"></canvas></div>
@@ -186,7 +216,7 @@ footer code{font-size:12px}
   </article>
 </section>
 
-<section class="scene">
+<section class="scene" data-view="scene">
   <article class="card">
     <div class="ch"><h2>3D scene</h2><span class="sub">Procedural weather at the selected point, time and level</span>
       <div class="ctl"><button class="btn" id="scCopy">Copy CIGI JSON</button></div></div>
@@ -664,6 +694,7 @@ function skGeom(){const{W,H}=fitCanvas(cSk);fitCanvas(cSkO);const x0=40,x1=W-58,
 function moistStep(TK,p,dp){const f=(T,P)=>{const ws=wsat(P,T-273.15);return (Rd*T+Lv*ws)/(P*(Cp+Lv*Lv*ws*EPS/(Rd*T*T)))};const k1=f(TK,p),k2=f(TK+k1*dp,p+dp);return TK+(k1+k2)/2*dp}
 function moistLine(TK,p0,p1){const out=[[p0,TK]];let p=p0,T=TK;const dp=p1<p0?-5:5;while((dp<0&&p>p1)||(dp>0&&p<p1)){T=moistStep(T,p,dp);p+=dp;out.push([p,T])}return out}
 function drawSkewBase(){
+if(!(skG&&skG.W>60&&skG.H>60))return; // hidden (e.g. in a window that shows other views)
   if(!skG)skGeom();const{x}=fitCanvas(cSk),{W,H,x0,x1,y0,y1,yP,xT}=skG;x.clearRect(0,0,W,H);x.save();x.beginPath();x.rect(x0,y0,x1-x0,y1-y0);x.clip();
   const poly=(pts,col,w,dash)=>{x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash||[]);x.beginPath();pts.forEach(([p,T],i)=>{const a=xT(T,p),b=yP(p);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();x.setLineDash([])};
   // isotherms
@@ -714,6 +745,7 @@ function indices(col,pc){
 }
 let skHoverY=null;
 function drawSkew(){
+if(!(skG&&skG.W>60&&skG.H>60))return; // hidden (e.g. in a window that shows other views)
   if(!skG)skGeom();const{x}=fitCanvas(cSkO),{W,H,x0,x1,y0,y1,yP,xT,pY}=skG;x.clearRect(0,0,W,H);
   const col=column(S.lon,S.lat,S.t);
   if(!col){x.fillStyle='rgba(251,250,246,.8)';x.fillRect(x0,y0,x1-x0,y1-y0);x.fillStyle='#4a473f';x.font=`600 14px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(pointError()||'Loading sounding…',(x0+x1)/2,(y0+y1)/2);document.getElementById('idx').replaceChildren();return}
@@ -777,6 +809,7 @@ function mtGeom(){const{W,H}=fitCanvas(cMt);fitCanvas(cMtO);const x0=46,x1=W-46,
   const th=P.th,sfcBand=14,ypl=p=>th.y0+(Math.log(p)-Math.log(100))/(Math.log(1000)-Math.log(100))*(th.y1-sfcBand-th.y0),ply=y=>Math.exp(Math.log(100)+(y-th.y0)/(th.y1-sfcBand-th.y0)*(Math.log(1000)-Math.log(100)));
   MG={W,H,x0,x1,top,bot,P,xt,tx,ypl,ply,sfcBand}}
 function drawMetBase(){
+if(!(cMt.clientWidth>60&&cMt.clientHeight>60))return; // hidden (e.g. in a window that shows other views)
   if(!MG)mtGeom();const{x}=fitCanvas(cMt),{W,H,x0,x1,P,xt,ypl,sfcBand}=MG;x.clearRect(0,0,W,H);SER=series();
   if(SER.some(c=>!c)){SER=null;x.fillStyle='#4a473f';x.font=`600 14px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(pointError()||'Loading meteogram…',W/2,H/2);document.getElementById('mtSub').textContent=fmtLL(S.lat,S.lon);return}
   const nights=[];for(let t=0;t<NT;t++){const sh=SER[t].sh;if(sh<6.5||sh>=17.5)nights.push(t)}
@@ -838,6 +871,7 @@ function drawMetBase(){
   const st=stnNear(S.lat,S.lon);document.getElementById('mtSub').textContent=`${st?st[0]+' · ':''}${fmtLL(S.lat,S.lon)} · elev ${Math.round(SER[0].h)} m · ${STEPS[NT-1]} h precip ${tot.toFixed(1)} mm`;
 }
 function drawMet(){
+if(!(cMt.clientWidth>60&&cMt.clientHeight>60))return; // hidden (e.g. in a window that shows other views)
   if(!MG)mtGeom();const{x}=fitCanvas(cMtO),{W,H,x0,x1,P,xt,ypl,sfcBand,top,bot}=MG;x.clearRect(0,0,W,H);
   if(mtHover!==null){x.strokeStyle='rgba(40,40,40,.35)';x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(xt(mtHover),P.th.y0);x.lineTo(xt(mtHover),bot);x.stroke();x.setLineDash([])}
   const a=xt(S.t);x.strokeStyle='#ff2e7e';x.lineWidth=2;x.beginPath();x.moveTo(a,P.th.y0);x.lineTo(a,bot);x.stroke();
@@ -909,6 +943,7 @@ async function refreshCatalog(first){
   if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML=SYN_OPTS;setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
   SRC.cat=cat;document.getElementById('srcPick').hidden=false;
   const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+SYN_OPTS;
+  if(first&&typeof WIN!=='undefined'&&WIN.gotSnap){selM.value=SRC.mode==='synthetic'?(SRC.syn==='global'?'synthetic:global':'synthetic'):SRC.model;fillRuns();setStatus('');return} // joined a linked session: keep its source
   if(first){SRC.mode='remote';SRC.model=cat[0].id;SRC.run=cat[0].runs[0].run;selM.value=SRC.model;fillRuns();setStatus('');applySource();return}
   selM.value=cur;if(SRC.mode==='synthetic')return;
   const m=cat.find(m=>m.id===SRC.model);if(!m){selM.value='synthetic';SRC.mode='synthetic';applySource();return}
@@ -919,6 +954,7 @@ window.__wx={S,setState,column,grid,parcel,SRC,applySource};
 /*OBS*/
 /*SCENE3D*/
 /*GLOBE*/
+/*LINK*/
 }
 </script>
 </body>

@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     derive_stride: int = 2  # thinning for gridded nzthermo fields (CAPE etc.)
     retain_runs: int = 2
     poll_seconds: int = 300
+    cache_seconds: int = 60  # Cache-Control max-age on data responses (shared by linked windows)
     lookback_hours: int = 12
 
     # --- api --------------------------------------------------------------------------------

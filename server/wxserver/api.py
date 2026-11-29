@@ -103,6 +103,21 @@ def _b64(a: np.ndarray) -> str:
     return base64.b64encode(np.ascontiguousarray(a, dtype="<f4").tobytes()).decode()
 
 
+# Data responses are cacheable for a minute, so several linked browser windows asking for the same
+# map, point or observation share one fetch through the browser's HTTP cache. Catalog and health stay fresh.
+CACHEABLE = ("/api/map", "/api/point", "/api/obs/", "/api/probsevere", "/api/solar")
+
+
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    resp = await call_next(request)
+    if request.method == "GET" and resp.status_code == 200 and request.url.path.startswith(CACHEABLE):
+        resp.headers.setdefault("Cache-Control", f"public, max-age={settings.cache_seconds}")
+    elif request.url.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
+    return resp
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "store": settings.store, "solar_engine": solar.ENGINE}

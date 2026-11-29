@@ -73,6 +73,30 @@ button,select{font:inherit;color:inherit}
 .psfacts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0}.psfacts dt{font-size:11px;opacity:.7}.psfacts dd{margin:0;font-variant-numeric:tabular-nums}
 .pscard details{margin:4px 0}.pscard pre{white-space:pre-wrap;font-size:11px;margin:4px 0}.pssub{font-weight:600;margin-top:6px}.pslow,.psnote{opacity:.7;font-size:12px;margin:4px 0}
 .pskey{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.85}.pskey span[style]::before{content:"";display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;background:var(--c)}
+.winctl{display:flex;gap:6px;align-items:center;margin-left:auto}
+.winctl .lay{position:relative}
+.lmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:270px;padding:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;border-radius:10px}
+.lmenu button{text-align:left;background:none;border:0;color:inherit;padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
+.lmenu button:hover,.lmenu button:focus-visible{background:rgba(127,127,127,.18)}
+.lmh{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.65;padding:6px 8px 2px}
+.lmrow{display:flex}.lmrow button:first-child{flex:1}.lmx{width:28px;text-align:center!important}.lmnote{font-size:12px;opacity:.7;margin:6px 8px 2px;max-width:260px}
+#linkBtn[aria-pressed=false]{background:#7a4b00;color:#fff;border-color:#7a4b00}
+.popped{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px max(2vw,12px);background:var(--panel);border-bottom:1px solid var(--line);font-size:13px}
+.pchip{display:inline-flex;gap:8px;align-items:center}
+.btn.sm{padding:2px 8px;font-size:12px}
+.popbtn{font-size:14px;line-height:1.2}
+.map .mappop{right:12px;bottom:12px;padding:4px 9px}
+.lower.one{grid-template-columns:minmax(0,1fr)}
+body.solo footer,body.solo .popbtn{display:none}
+body.solo .top{padding:6px max(1.5vw,10px);gap:6px 12px}body.solo .brand h1{font-size:15px}body.solo .brand small,body.solo .chip small{display:none}body.solo .chip{padding:4px 8px}
+body.solo .ch .sub,body.solo .hint{display:none}
+@media(max-width:1000px){body.solo.solo-many .lower .fig,body.solo.solo-many #globeFig,body.solo.solo-many #sceneFig{height:calc((100dvh - var(--hdr))/2 - 90px)}}
+body.solo{--hdr:64px}
+body.solo .map{height:calc(100dvh - var(--hdr))}
+body.solo .lower,body.solo .globe,body.solo .scene{padding-top:10px}
+body.solo .lower .fig{height:calc(100dvh - var(--hdr) - 150px)}
+body.solo #globeFig,body.solo #sceneFig{height:calc(100dvh - var(--hdr) - 130px)}
+body.solo.solo-many .lower .fig,body.solo.solo-many #globeFig,body.solo.solo-many #sceneFig{height:calc(100dvh - var(--hdr) - 200px)}
 .when{left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;font-size:14px;white-space:nowrap;text-align:center}
 .when b{color:#fff;font-weight:600}.when small{display:block;font-size:12px;color:#9fb0bc}
 .pin{position:absolute;z-index:2;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,46,126,.25);box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
@@ -139,9 +163,15 @@ footer code{font-size:12px}
     <div class="chip" id="chipZ"><b>Z</b><span id="vZ">—</span><small>set on the Skew-T or meteogram</small></div>
     <div class="chip" id="chipT"><b>T</b><span id="vT">—</span><small>set on the meteogram</small></div>
   </div>
+  <div class="winctl">
+    <button class="btn" id="linkBtn" type="button" aria-pressed="true">Linked</button>
+    <div class="lay"><button class="btn" id="layoutBtn" type="button" aria-haspopup="true" aria-expanded="false">Windows</button><div class="lmenu glass" id="layoutMenu" hidden></div></div>
+    <button class="btn" id="dockSelf" type="button" hidden title="Close this window and show this view in the main window again">Dock back</button>
+  </div>
 </header>
+<div class="popped" id="popped" hidden aria-live="polite"></div>
 
-<section class="map" id="map" aria-label="Weather map. Click to choose the point for the Skew-T and meteogram.">
+<section class="map" id="map" data-view="map" aria-label="Weather map. Click to choose the point for the Skew-T and meteogram.">
   <canvas id="cField"></canvas><canvas id="cPart"></canvas><canvas id="cLines"></canvas>
   <div class="pin" id="pin"></div>
   <div class="bubble glass" id="bubble"></div>
@@ -157,7 +187,7 @@ footer code{font-size:12px}
   <div class="ov pscard glass" id="psCard" hidden tabindex="-1" role="dialog" aria-label="ProbSevere storm object"></div>
 </section>
 
-<section class="globe">
+<section class="globe" data-view="globe">
   <article class="card">
     <div class="ch"><h2>Globe</h2><span class="sub">The map's field and products on a rotating Earth, with day and night. The globe sets <b>Y X</b>, <b>Z</b> and <b>T</b>.</span></div>
     <div id="globeFig" tabindex="0" role="application" aria-roledescription="globe" aria-label="Globe. Drag to rotate, scroll to zoom, click to choose the point. Drag the pink handle on the level stalk to set the level, and drag around the ring to set the time. Keys: arrows rotate, plus and minus zoom, Page Up and Page Down change level, left and right square brackets change time, Enter picks the point at the centre, Home flies to the selected point.">
@@ -172,13 +202,13 @@ footer code{font-size:12px}
 </section>
 
 <section class="lower">
-  <article class="card">
+  <article class="card" data-view="skewt">
     <div class="ch"><h2>Skew-T log-P</h2><span class="sub" id="skSub"></span></div>
     <div class="fig" id="skewFig" tabindex="0" aria-label="Skew-T diagram. Click or drag vertically, or use the up and down arrow keys, to set the level."><canvas id="cSkew"></canvas><canvas id="cSkewO"></canvas></div>
     <div class="hint">Click or drag up and down to set <b>Z</b>. With the chart focused, <kbd>↑</kbd> <kbd>↓</kbd> step through levels.</div>
     <div class="idx" id="idx"></div>
   </article>
-  <article class="card">
+  <article class="card" data-view="meteogram">
     <div class="ch"><h2>Meteogram</h2><span class="sub" id="mtSub"></span>
       <div class="ctl"><button class="btn" id="play" aria-pressed="false">Play</button></div></div>
     <div class="fig" id="metFig" tabindex="0" aria-label="Meteogram. Click or drag to set time; in the cross-section, the vertical position sets the level. Arrow keys step time and level."><canvas id="cMet"></canvas><canvas id="cMetO"></canvas></div>
@@ -186,7 +216,7 @@ footer code{font-size:12px}
   </article>
 </section>
 
-<section class="scene">
+<section class="scene" data-view="scene">
   <article class="card">
     <div class="ch"><h2>3D scene</h2><span class="sub">Procedural weather at the selected point, time and level</span>
       <div class="ctl"><button class="btn" id="scCopy">Copy CIGI JSON</button></div></div>
@@ -664,6 +694,7 @@ function skGeom(){const{W,H}=fitCanvas(cSk);fitCanvas(cSkO);const x0=40,x1=W-58,
 function moistStep(TK,p,dp){const f=(T,P)=>{const ws=wsat(P,T-273.15);return (Rd*T+Lv*ws)/(P*(Cp+Lv*Lv*ws*EPS/(Rd*T*T)))};const k1=f(TK,p),k2=f(TK+k1*dp,p+dp);return TK+(k1+k2)/2*dp}
 function moistLine(TK,p0,p1){const out=[[p0,TK]];let p=p0,T=TK;const dp=p1<p0?-5:5;while((dp<0&&p>p1)||(dp>0&&p<p1)){T=moistStep(T,p,dp);p+=dp;out.push([p,T])}return out}
 function drawSkewBase(){
+if(!(skG&&skG.W>60&&skG.H>60))return; // hidden (e.g. in a window that shows other views)
   if(!skG)skGeom();const{x}=fitCanvas(cSk),{W,H,x0,x1,y0,y1,yP,xT}=skG;x.clearRect(0,0,W,H);x.save();x.beginPath();x.rect(x0,y0,x1-x0,y1-y0);x.clip();
   const poly=(pts,col,w,dash)=>{x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash||[]);x.beginPath();pts.forEach(([p,T],i)=>{const a=xT(T,p),b=yP(p);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();x.setLineDash([])};
   // isotherms
@@ -714,6 +745,7 @@ function indices(col,pc){
 }
 let skHoverY=null;
 function drawSkew(){
+if(!(skG&&skG.W>60&&skG.H>60))return; // hidden (e.g. in a window that shows other views)
   if(!skG)skGeom();const{x}=fitCanvas(cSkO),{W,H,x0,x1,y0,y1,yP,xT,pY}=skG;x.clearRect(0,0,W,H);
   const col=column(S.lon,S.lat,S.t);
   if(!col){x.fillStyle='rgba(251,250,246,.8)';x.fillRect(x0,y0,x1-x0,y1-y0);x.fillStyle='#4a473f';x.font=`600 14px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(pointError()||'Loading sounding…',(x0+x1)/2,(y0+y1)/2);document.getElementById('idx').replaceChildren();return}
@@ -777,6 +809,7 @@ function mtGeom(){const{W,H}=fitCanvas(cMt);fitCanvas(cMtO);const x0=46,x1=W-46,
   const th=P.th,sfcBand=14,ypl=p=>th.y0+(Math.log(p)-Math.log(100))/(Math.log(1000)-Math.log(100))*(th.y1-sfcBand-th.y0),ply=y=>Math.exp(Math.log(100)+(y-th.y0)/(th.y1-sfcBand-th.y0)*(Math.log(1000)-Math.log(100)));
   MG={W,H,x0,x1,top,bot,P,xt,tx,ypl,ply,sfcBand}}
 function drawMetBase(){
+if(!(cMt.clientWidth>60&&cMt.clientHeight>60))return; // hidden (e.g. in a window that shows other views)
   if(!MG)mtGeom();const{x}=fitCanvas(cMt),{W,H,x0,x1,P,xt,ypl,sfcBand}=MG;x.clearRect(0,0,W,H);SER=series();
   if(SER.some(c=>!c)){SER=null;x.fillStyle='#4a473f';x.font=`600 14px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(pointError()||'Loading meteogram…',W/2,H/2);document.getElementById('mtSub').textContent=fmtLL(S.lat,S.lon);return}
   const nights=[];for(let t=0;t<NT;t++){const sh=SER[t].sh;if(sh<6.5||sh>=17.5)nights.push(t)}
@@ -838,6 +871,7 @@ function drawMetBase(){
   const st=stnNear(S.lat,S.lon);document.getElementById('mtSub').textContent=`${st?st[0]+' · ':''}${fmtLL(S.lat,S.lon)} · elev ${Math.round(SER[0].h)} m · ${STEPS[NT-1]} h precip ${tot.toFixed(1)} mm`;
 }
 function drawMet(){
+if(!(cMt.clientWidth>60&&cMt.clientHeight>60))return; // hidden (e.g. in a window that shows other views)
   if(!MG)mtGeom();const{x}=fitCanvas(cMtO),{W,H,x0,x1,P,xt,ypl,sfcBand,top,bot}=MG;x.clearRect(0,0,W,H);
   if(mtHover!==null){x.strokeStyle='rgba(40,40,40,.35)';x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(xt(mtHover),P.th.y0);x.lineTo(xt(mtHover),bot);x.stroke();x.setLineDash([])}
   const a=xt(S.t);x.strokeStyle='#ff2e7e';x.lineWidth=2;x.beginPath();x.moveTo(a,P.th.y0);x.lineTo(a,bot);x.stroke();
@@ -909,6 +943,7 @@ async function refreshCatalog(first){
   if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML=SYN_OPTS;setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
   SRC.cat=cat;document.getElementById('srcPick').hidden=false;
   const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+SYN_OPTS;
+  if(first&&typeof WIN!=='undefined'&&WIN.gotSnap){selM.value=SRC.mode==='synthetic'?(SRC.syn==='global'?'synthetic:global':'synthetic'):SRC.model;fillRuns();setStatus('');return} // joined a linked session: keep its source
   if(first){SRC.mode='remote';SRC.model=cat[0].id;SRC.run=cat[0].runs[0].run;selM.value=SRC.model;fillRuns();setStatus('');applySource();return}
   selM.value=cur;if(SRC.mode==='synthetic')return;
   const m=cat.find(m=>m.id===SRC.model);if(!m){selM.value='synthetic';SRC.mode='synthetic';applySource();return}
@@ -1477,6 +1512,148 @@ subscribe((ch,src)=>{if(!GL.ready)return;GL.dirty=true;
   if(src==='source'){GL.texKey='';GL.sunKey='';updateSun();flyTo(S.lat,S.lon,DOM.lon1-DOM.lon0>300||GL.W<700?fitDist():Math.max(1.6,fitDist()*0.78))}});
 initGlobe().then(updateSun).catch(e=>{glMsg.hidden=false;glMsg.textContent='Globe unavailable: '+(e.message||e)});
 window.__wxGlobe={GL,toScreen:v=>toScreen(v),pick:(x,y)=>pickSphere(x,y),fitDist};
+
+/* ================= LINKED WINDOWS =================
+   Several browser windows on one machine work as one console. Each window holds its own copy of the
+   shared cursor (X Y Z T) and data source; changes go out on a BroadcastChannel and every linked window
+   applies them. Level and time travel as physical values (hPa, valid time), not indices.
+     ?view=map,skewt   show only those widgets, full window (a "pop-out")
+     ?layer=mrms       start the map on a layer
+     ?link=<group>     channel group (default "main"); windows in other groups ignore each other
+   Pop-out: the ⧉ button on a widget opens it in its own window and hides it here; "Bring back" docks it.
+   Layouts: presets or saved arrangements open windows on specific monitors (Window Management API,
+   where the browser has it; otherwise windows are tiled on this screen).
+   Data: each window fetches what it shows; API responses are HTTP-cacheable, so windows share them. */
+const QS=new URLSearchParams(location.search);
+const VIEWS={map:'Map',globe:'Globe',skewt:'Skew-T',meteogram:'Meteogram',scene:'3D scene'};
+const WIN={id:Math.random().toString(36).slice(2,10),group:QS.get('link')||'main',views:(QS.get('view')||'').split(',').filter(v=>VIEWS[v]),
+  linked:QS.get('linked')!=='0',popped:new Map(),peers:new Map(),ch:null,gotSnap:false,seq:0};
+const LAYOUT_KEY='wxcontrol.layouts';
+
+/* ---------- channel ---------- */
+function linkPost(msg){if(!WIN.ch)return;msg.from=WIN.id;msg.seq=++WIN.seq;try{WIN.ch.postMessage(msg)}catch(e){}}
+function linkState(){return{lat:S.lat,lon:S.lon,p:S.z?PL[S.z-1]:0,valid:vt(S.t).getTime()}}
+function linkSource(){return{mode:SRC.mode,model:SRC.model,run:SRC.run,syn:SRC.syn||'conus'}}
+let linkTimer=0;
+function linkSend(){if(!WIN.linked||linkTimer)return;linkTimer=setTimeout(()=>{linkTimer=0;linkPost({t:'state',...linkState()})},16)} // coalesce drags to ~60/s
+function applyLinkState(m){
+  const patch={lat:m.lat,lon:m.lon};
+  if(m.p===0)patch.z=0;else{const i=PL.indexOf(m.p);patch.z=i>=0?i+1:1+PL.reduce((b,p,k)=>Math.abs(p-m.p)<Math.abs(PL[b]-m.p)?k:b,0)}
+  let best=0,bd=Infinity;for(let t=0;t<NT;t++){const d=Math.abs(vt(t).getTime()-m.valid);if(d<bd){bd=d;best=t}}patch.t=best;
+  setState(patch,'link')}
+function applyLinkSource(m,then){
+  const same=m.mode===SRC.mode&&(m.mode==='synthetic'?(m.syn||'conus')===(SRC.syn||'conus'):m.model===SRC.model&&m.run===SRC.run);
+  if(same){then&&then();return}
+  if(m.mode==='synthetic'){SRC.mode='synthetic';SRC.model=null;SRC.syn=m.syn||'conus';selM.value=SRC.syn==='global'?'synthetic:global':'synthetic';fillRuns();applySource();then&&then();return}
+  // remote: wait for this window's catalog (a fresh pop-out may still be loading it)
+  let tries=0;const go=()=>{const mm=(SRC.cat||[]).find(x=>x.id===m.model);
+    if(!mm){if(++tries<60)return setTimeout(go,250);setStatus(`Linked windows use ${m.model}, which this window can't find`);return}
+    SRC.mode='remote';SRC.model=m.model;SRC.run=mm.runs.some(r=>r.run===m.run)?m.run:mm.runs[0].run;selM.value=SRC.model;fillRuns();selR.value=SRC.run;applySource();then&&then()};
+  go()}
+function linkReceive(m){if(!m||m.from===WIN.id)return;
+  if(m.t!=='here')WIN.peers.set(m.from,{views:m.views||WIN.peers.get(m.from)?.views||[],seen:Date.now()});
+  switch(m.t){
+    case'hello':linkPost({t:'snap',to:m.from,views:WIN.views,state:linkState(),source:linkSource()});linkBadge();break;
+    case'snap':if(m.to!==WIN.id||WIN.gotSnap||!WIN.linked)return;WIN.gotSnap=true;applyLinkSource(m.source,()=>applyLinkState(m.state));break;
+    case'state':if(WIN.linked)applyLinkState(m);break;
+    case'source':if(WIN.linked)applyLinkSource(m.source,()=>m.state&&applyLinkState(m.state));break;
+    case'bye':WIN.peers.delete(m.from);for(const[v,id]of WIN.popped)if(id===m.from)dock(v,false);linkBadge();break;
+    case'close':if(m.to===WIN.id)window.close();break;
+    case'where':linkPost({t:'here',to:m.from,views:WIN.views.length?WIN.views:Object.keys(VIEWS).filter(v=>!WIN.popped.has(v)),layer,linked:WIN.linked,
+      x:window.screenX,y:window.screenY,w:window.outerWidth,h:window.outerHeight});break;
+    case'here':if(m.to===WIN.id&&WIN.collect)WIN.collect.push(m);break}}
+function linkStart(){
+  if('BroadcastChannel' in window){WIN.ch=new BroadcastChannel('wxcontrol:'+WIN.group);WIN.ch.onmessage=e=>linkReceive(e.data)}
+  else{ // fallback: storage events between windows of this origin
+    WIN.ch={postMessage:m=>{try{localStorage.setItem('wxcontrol:link:'+WIN.group,JSON.stringify(m));localStorage.removeItem('wxcontrol:link:'+WIN.group)}catch(e){}}};
+    addEventListener('storage',e=>{if(e.key==='wxcontrol:link:'+WIN.group&&e.newValue)linkReceive(JSON.parse(e.newValue))})}
+  subscribe((ch,src)=>{if(src!=='link'&&src!=='source')linkSend()});
+  selM.addEventListener('change',linkSourceChanged);selR.addEventListener('change',linkSourceChanged); // user changes only (programmatic ones fire no event)
+  addEventListener('pagehide',()=>linkPost({t:'bye',views:WIN.views}));
+  linkPost({t:'hello',views:WIN.views});
+  setInterval(()=>{for(const[id,p]of WIN.peers)if(Date.now()-p.seen>120000)WIN.peers.delete(id);linkBadge()},30000)}
+function linkSourceChanged(){if(WIN.linked)linkPost({t:'source',source:linkSource(),state:linkState()})}
+
+/* ---------- views: solo windows, pop-out, dock ---------- */
+const viewEls=v=>[...document.querySelectorAll(`[data-view="${v}"]`)];
+function showViews(){
+  const solo=WIN.views.length>0;document.body.classList.toggle('solo',solo);
+  for(const v in VIEWS){const on=solo?WIN.views.includes(v):!WIN.popped.has(v);for(const el of viewEls(v))el.hidden=!on}
+  const lower=document.querySelector('section.lower');lower.hidden=[...lower.children].every(c=>c.hidden);lower.classList.toggle('one',[...lower.children].filter(c=>!c.hidden).length===1);
+  document.body.classList.toggle('solo-many',solo&&WIN.views.length>1);
+  document.title=solo?`${WIN.views.map(v=>VIEWS[v]).join(' + ')} · Wx`:'Wx Analysis Console';
+  poppedBar();const hdr=()=>document.body.style.setProperty('--hdr',(document.querySelector('header.top').offsetHeight+(document.getElementById('popped').hidden?0:document.getElementById('popped').offsetHeight))+'px');hdr();requestAnimationFrame(()=>{hdr();dispatchEvent(new Event('resize'))})}
+function viewURL(views,extra={}){const q=new URLSearchParams({view:views.join(','),...(WIN.group!=='main'?{link:WIN.group}:{}),...extra});return location.pathname+'?'+q}
+function popOut(v,feat){const w=window.open(viewURL([v],v==='map'?{layer}:{}),'wx-'+v+'-'+WIN.id,feat||`popup,width=${v==='map'?1280:900},height=${v==='map'?820:760}`);
+  if(!w){setStatus('The browser blocked the new window. Allow pop-ups for this site and try again.');return null}
+  WIN.popped.set(v,null);showViews();
+  // the new window says hello with its views; remember its id so Bring back and its closing can find it
+  const onHello=e=>{const m=e.data;if(m&&m.t==='hello'&&m.views&&m.views.length===1&&m.views[0]===v&&WIN.popped.get(v)===null){WIN.popped.set(v,m.from);WIN.ch.removeEventListener('message',onHello)}};
+  if(WIN.ch.addEventListener)WIN.ch.addEventListener('message',onHello);
+  const poll=setInterval(()=>{if(w.closed){clearInterval(poll);if(WIN.popped.has(v))dock(v,false)}},1000); // closed without saying bye
+  return w}
+function dock(v,closeIt=true){const id=WIN.popped.get(v);if(closeIt&&id)linkPost({t:'close',to:id});WIN.popped.delete(v);showViews()}
+function poppedBar(){const el=document.getElementById('popped');if(!el)return;
+  el.innerHTML=[...WIN.popped.keys()].map(v=>`<span class="pchip">${VIEWS[v]} is in another window <button class="btn sm" data-dock="${v}">Bring back</button></span>`).join('');el.hidden=!WIN.popped.size}
+function linkBadge(){const b=document.getElementById('linkBtn');if(!b)return;const n=WIN.peers.size;
+  b.setAttribute('aria-pressed',WIN.linked);b.textContent=WIN.linked?(n?`Linked · ${n+1} windows`:'Linked'):'Unlinked';
+  b.title=WIN.linked?'This window follows and drives the shared X Y Z T and data source. Click to hold this window where it is.':'This window ignores the others. Click to link it again (it jumps to the shared state).'}
+
+/* ---------- layouts (Window Management API) ---------- */
+const PRESETS={
+  'Map | Soundings':[{views:['map']},{views:['skewt','meteogram']}],
+  'Ops: map, soundings, radar, globe':[{views:['map']},{views:['skewt','meteogram']},{views:['map'],layer:'mrms'},{views:['globe','scene']}],
+  'Map | Globe + 3D':[{views:['map']},{views:['globe','scene']}],
+};
+const savedLayouts=()=>{try{return JSON.parse(localStorage.getItem(LAYOUT_KEY)||'{}')}catch(e){return{}}};
+async function screensFor(n){ // screen rectangles to place n windows on, left to right
+  if('getScreenDetails' in window){try{const d=await window.getScreenDetails();const sc=[...d.screens].sort((a,b)=>a.availLeft-b.availLeft||a.availTop-b.availTop);
+    return Array.from({length:n},(_,i)=>{const s=sc[i%sc.length],k=Math.floor(i/sc.length),split=Math.ceil(n/sc.length);return{x:s.availLeft+k*s.availWidth/split,y:s.availTop,w:s.availWidth/split,h:s.availHeight,multi:sc.length>1}})}catch(e){}}
+  const W=screen.availWidth,H=screen.availHeight,x0=screen.availLeft||0,y0=screen.availTop||0,cols=Math.min(n,2),rows=Math.ceil(n/cols); // one screen: tile it
+  return Array.from({length:n},(_,i)=>({x:x0+(i%cols)*W/cols,y:y0+Math.floor(i/cols)*H/rows,w:W/cols,h:H/rows,multi:false}))}
+async function openLayout(slots,absolute){
+  const rects=absolute?slots.map(s=>({x:s.x,y:s.y,w:s.w,h:s.h})):await screensFor(slots.length),blocked=[];
+  for(const[i,s]of slots.entries()){
+    if(i===0&&!absolute){WIN.views=s.views.slice();history.replaceState(null,'',viewURL(WIN.views));showViews();if(s.layer)document.querySelector(`[data-l="${s.layer}"]`)?.click();continue} // this window takes the first slot
+    const r=rects[i],feat=`popup,left=${Math.round(r.x)},top=${Math.round(r.y)},width=${Math.round(r.w)},height=${Math.round(r.h)}`,url=viewURL(s.views,s.layer?{layer:s.layer}:{});
+    const w=window.open(url,'wx-layout-'+i+'-'+WIN.id,feat);if(!w)blocked.push({url,feat,label:s.views.map(v=>VIEWS[v]).join(' + ')+(s.layer?` (${LAYERS[s.layer]?.name||s.layer})`:'')})}
+  layoutMenu(false);
+  if(blocked.length){const el=document.getElementById('popped');el.hidden=false;
+    el.innerHTML='<span class="pchip">The browser allowed only some windows. Open the rest:</span>'+blocked.map((b,k)=>`<button class="btn sm" data-open="${k}">${b.label}</button>`).join('');
+    el.querySelectorAll('[data-open]').forEach(btn=>btn.onclick=()=>{const b=blocked[+btn.dataset.open];if(window.open(b.url,'_blank',b.feat))btn.remove()})}}
+async function saveLayout(){const name=prompt('Name this layout');if(!name)return;
+  WIN.collect=[];linkPost({t:'where'});await new Promise(r=>setTimeout(r,400));
+  const me={views:WIN.views.length?WIN.views:Object.keys(VIEWS).filter(v=>!WIN.popped.has(v)),layer,x:screenX,y:screenY,w:outerWidth,h:outerHeight};
+  const all=[me,...WIN.collect.map(m=>({views:m.views,layer:m.layer,x:m.x,y:m.y,w:m.w,h:m.h}))];WIN.collect=null;
+  const L=savedLayouts();L[name]=all;localStorage.setItem(LAYOUT_KEY,JSON.stringify(L));setStatus(`Saved layout "${name}" (${all.length} windows)`);layoutMenu(false)}
+function closeOthers(){for(const id of WIN.peers.keys())linkPost({t:'close',to:id});WIN.popped.clear();WIN.views=[];history.replaceState(null,'',location.pathname);showViews();layoutMenu(false)}
+function layoutMenu(open){const m=document.getElementById('layoutMenu'),b=document.getElementById('layoutBtn');open=open??m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',open);if(!open)return;
+  const saved=savedLayouts(),wm='getScreenDetails' in window;
+  m.innerHTML=`<div class="lmh">Presets</div>${Object.keys(PRESETS).map(k=>`<button data-preset="${k}">${k}</button>`).join('')}
+    ${Object.keys(saved).length?`<div class="lmh">Saved</div>${Object.keys(saved).map(k=>`<div class="lmrow"><button data-saved="${k.replace(/"/g,'&quot;')}">${k.replace(/</g,'&lt;')}</button><button class="lmx" data-del="${k.replace(/"/g,'&quot;')}" aria-label="Delete ${k.replace(/"/g,'&quot;')}">×</button></div>`).join('')}`:''}
+    <div class="lmh">This arrangement</div><button data-act="save">Save current windows as a layout…</button><button data-act="close">Close the other windows</button>
+    <p class="lmnote">${wm?'Windows open on separate monitors when the browser grants window management.':'This browser can’t place windows on other monitors, so layouts tile this screen.'}</p>`;
+  m.querySelectorAll('[data-preset]').forEach(x=>x.onclick=()=>openLayout(PRESETS[x.dataset.preset],false));
+  m.querySelectorAll('[data-saved]').forEach(x=>x.onclick=()=>{const L=savedLayouts()[x.dataset.saved];WIN.views=L[0].views.slice();showViews();openLayout(L,true)});
+  m.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const L=savedLayouts();delete L[x.dataset.del];localStorage.setItem(LAYOUT_KEY,JSON.stringify(L));layoutMenu(true)});
+  m.querySelector('[data-act=save]').onclick=saveLayout;m.querySelector('[data-act=close]').onclick=closeOthers}
+
+/* ---------- wiring ---------- */
+for(const v in VIEWS)for(const el of viewEls(v)){const host=el.querySelector('.ch .ctl')||el.querySelector('.ch')||el;
+  const b=document.createElement('button');b.className='btn sm popbtn';b.type='button';b.dataset.pop=v;b.title=`Open the ${VIEWS[v]} in its own window`;b.setAttribute('aria-label',b.title);b.textContent='⧉';
+  if(v==='map'){b.classList.add('ov','mappop');el.appendChild(b)}else{let c=el.querySelector('.ch .ctl');if(!c){c=document.createElement('div');c.className='ctl';el.querySelector('.ch').appendChild(c)}c.appendChild(b)}}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pop]');if(p){e.preventDefault();e.stopPropagation();if(WIN.views.length)return;popOut(p.dataset.pop);return}
+  const d=e.target.closest('[data-dock]');if(d){dock(d.dataset.dock);return}
+  if(e.target.closest('#linkBtn')){WIN.linked=!WIN.linked;linkBadge();if(WIN.linked){WIN.gotSnap=false;linkPost({t:'hello',views:WIN.views})}return}
+  if(e.target.closest('#layoutBtn')){layoutMenu();return}
+  if(e.target.closest('#dockSelf')){linkPost({t:'bye',views:WIN.views});window.close();return}
+  if(!e.target.closest('#layoutMenu'))layoutMenu(false)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('layoutMenu').hidden){layoutMenu(false);document.getElementById('layoutBtn').focus()}});
+document.getElementById('dockSelf').hidden=!(WIN.views.length&&window.opener);
+if(QS.get('layer')&&LAYERS[QS.get('layer')])requestAnimationFrame(()=>document.querySelector(`[data-l="${QS.get('layer')}"]`)?.click());
+showViews();linkStart();linkBadge();
+addEventListener('resize',()=>{if(WIN.views.length)document.body.style.setProperty('--hdr',document.querySelector('header.top').offsetHeight+'px')});
+window.__wxLink={WIN,popOut,dock,openLayout,PRESETS,linkState};
 
 }
 </script>

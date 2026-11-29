@@ -19,6 +19,17 @@ All the views share one cursor in **X Y Z T**:
 | Globe     | Y X, Z, T | Click the surface; drag the level-stalk handle; drag the time bezel. Drag rotates, wheel or pinch zooms, double-click flies in. Keys: arrows rotate, PgUp PgDn level, [ ] time, Enter picks the centre, Home flies to the point |
 | 3D scene  | view only | Follows X Y Z T; drag or arrow keys to look around, wheel to zoom |
 
+## Multiple windows
+
+In an operations setting the views live on several monitors. Any number of browser windows on the same machine (same origin) work as one console:
+
+- **Linked state.** Each window keeps its own copy of the cursor (**X Y Z T**) and the data source; changes go out on a [BroadcastChannel](https://developer.mozilla.org/docs/Web/API/BroadcastChannel) and every linked window applies them. Level and time travel as physical values (hPa, valid time), so a window that is momentarily on a different run still lands on the right level and hour. A window opened later joins the running session's state and source.
+- **Pop-out.** The ⧉ button on a view opens it alone in its own window and hides it here; **Bring back** (or closing that window) docks it again.
+- **Unlink.** The **Linked** button holds a window where it is (say, a sounding you want to keep while you browse elsewhere); clicking it again rejoins the shared state.
+- **Layouts.** **Windows → Presets** opens a working arrangement, such as map / soundings / MRMS radar / globe, one window per monitor via the [Window Management API](https://developer.mozilla.org/docs/Web/API/Window_Management_API) where the browser grants it (Chromium), otherwise tiled on this screen. **Save current windows as a layout** records every linked window's views, map layer and position, and reopens them in place later. If the browser allows only some of the new windows, the rest are offered as buttons.
+- **URLs.** `?view=map,skewt` shows just those views (`map`, `globe`, `skewt`, `meteogram`, `scene`), `?layer=mrms` starts the map on a layer, and `?link=<name>` puts a window in a separate group, so two independent sets of windows can run side by side.
+- **Data.** Each window fetches what it shows. API data responses carry `Cache-Control: public, max-age=60` (`WX_CACHE_SECONDS`), so windows asking for the same map, point or observation share one fetch through the browser cache.
+
 ## Architecture
 
 ```
