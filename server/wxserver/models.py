@@ -97,4 +97,4 @@ def registry(s: Settings) -> dict[str, ModelSpec]:
             max_fhr_other=18,
         ),
     }
-    return {k: v for k, v in specs.items() if k in s.model_list()}
+    return {k: v for k, v in specs.items() if k in s.grib_models()}

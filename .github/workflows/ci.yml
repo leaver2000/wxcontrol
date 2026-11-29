@@ -21,7 +21,12 @@ jobs:
           pip install --no-build-isolation "git+https://github.com/leaver2000/nzthermo@3435f97683ec826ea1ee625cfc95c98ac38a8381"
       - name: Install wxserver
         run: pip install -e ".[test]" boto3
-      - name: Test (fake NOAA bucket -> ingest -> Icechunk -> API; Icechunk over S3 via moto)
+      - name: Install torch (CPU) and torch_spa, so the solar tests compare both engines
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          mkdir -p /tmp/w && sh scripts/build_torch_spa.sh /tmp/w && pip install --no-deps /tmp/w/*.whl
+          python -c "from wxserver import solar; assert solar.ENGINE == 'torch_spa', solar.ENGINE"
+      - name: Test (fake NOAA bucket and fake ARCO-ERA5 -> ingest -> Icechunk -> API; Icechunk over S3 via moto; solar)
         run: pytest -q
 
   compose-build:
@@ -37,6 +42,8 @@ jobs:
           docker compose up -d db db-init server client
           for i in $(seq 1 60); do curl -fs localhost:8080/api/health && break; sleep 3; done
           curl -fs localhost:8080/api/catalog
+          curl -fs localhost:8080/api/health | grep -q '"solar_engine":"torch_spa"'
+          curl -fs "localhost:8080/api/solar?valid=2026-11-29T12:00:00Z&res=5" | grep -q subsolar
           curl -fs localhost:8080/ | grep -q "Wx Analysis Console"
       - if: always()
         run: docker compose logs --no-color | tail -200

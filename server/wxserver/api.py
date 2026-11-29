@@ -5,7 +5,9 @@ GET /api/catalog                     models, runs, available forecast hours and 
 GET /api/map    model run fhr level  fields resampled from the native grid onto a regular lat/lon
                 bands bbox res       grid; float32 little-endian, base64 per band
 GET /api/point  model run lat lon    every stored forecast hour at the nearest grid point: the
-                                     column, surface values and nzthermo parcel analysis
+                                     column, surface values, nzthermo parcel analysis and sun position
+GET /api/solar  valid res bands      subsolar point and sun elevation/azimuth on a global grid
+                                     (torch_spa when installed, else NumPy; see solar.py)
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from __future__ import annotations
 import base64
 import logging
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import numpy as np
@@ -22,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from scipy.spatial import cKDTree
 
-from . import thermo
+from . import solar, thermo
 from .config import get_settings
 from .store import WxStore, parse_run
 
@@ -97,7 +99,7 @@ def _b64(a: np.ndarray) -> str:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "store": settings.store}
+    return {"ok": True, "store": settings.store, "solar_engine": solar.ENGINE}
 
 
 @app.get("/api/catalog")
@@ -127,7 +129,12 @@ def map_fields(
     fi = a["fhrs"].index(fhr)
     want = [b.strip() for b in bands.split(",") if b.strip()]
     lon0, lat0, lon1, lat1 = (float(x) for x in bbox.split(",")) if bbox else mg.attrs["bbox"]
-    res = max(float(res or settings.map_res), 0.01)
+    if res is None:  # default: map_res, coarsened as needed so a large (e.g. global) bbox fits the cell limit
+        area = max((lon1 - lon0) * (lat1 - lat0), 1e-6)
+        res = max(settings.map_res, float(np.ceil(np.sqrt(area / settings.max_map_cells) * 100) / 100))
+    res = max(float(res), 0.01)
+    if mg.attrs.get("grid_type") == "regular_ll" and mg.attrs.get("nx"):  # never resample a lat/lon grid finer than native (blocky NN)
+        res = max(res, 360.0 / mg.attrs["nx"] if mg.attrs.get("global") else res)
     nx, ny = int(np.ceil((lon1 - lon0) / res)), int(np.ceil((lat1 - lat0) / res))
     if nx * ny > settings.max_map_cells:
         raise HTTPException(400, f"{nx}x{ny} cells exceeds limit; use a coarser res or smaller bbox")
@@ -220,9 +227,31 @@ def point(model: str, lat: float, lon: float, run: str | None = None):
             "sfc": {"p": r(sf["psfc"][n]), "T": r(sf["t2m"][n]), "Td": r(sf["td2m"][n]), "u": r(sf["u10"][n]), "v": r(sf["v10"][n]), "gust": r(sf["gust"][n]), "mslp": r(sf["mslp"][n]), "pr": r(sf["prate"][n], 3), "snow": bool(sf["csnow"][n] >= 0.5), "tcc": r(sf["tcc"][n]), "refc": r(sf["refc"][n], 1)},
             "lev": {k: [r(x, 3 if k == "w" else 2) for x in col[k][n]] for k in col},
             "parcel": parcels[n],
+            "sun": dict(zip(("az", "el"), (r(x, 2) for x in solar.solar_point(init + timedelta(hours=f), float(g["lat"][j, i]), float(g["lon"][j, i]))))),
         })
     return {
         "model": model, "run": rk, "init": a["init"], "lat": lat, "lon": lon, "grid_lat": r(g["lat"][j, i], 4), "grid_lon": r(g["lon"][j, i], 4), "h": r(hgt, 1), "levels": a["levels"], "steps": steps,
+    }
+
+
+@app.get("/api/solar")
+def solar_field(valid: str, res: float = Query(1.0, ge=0.1, le=10.0), bands: str = "el"):
+    try:
+        t = datetime.fromisoformat(valid.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(400, "valid must be an ISO 8601 time") from None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    lat0, lon0 = -90 + res / 2, -180 + res / 2
+    lats = lat0 + np.arange(int(round(180 / res))) * res
+    lons = lon0 + np.arange(int(round(360 / res))) * res
+    want = {b.strip() for b in bands.split(",") if b.strip()}
+    az, el = solar.solar_grid(t, lats, lons) if want & {"az", "el"} else (None, None)
+    slat, slon = solar.subsolar(t)
+    out = {k: _b64(v) for k, v in (("el", el), ("az", az)) if k in want and v is not None}
+    return {
+        "valid": t.astimezone(timezone.utc).isoformat(), "engine": solar.ENGINE, "subsolar": {"lat": round(slat, 3), "lon": round(slon, 3)},
+        "lon0": lon0, "lat0": lat0, "dlon": res, "dlat": res, "nx": len(lons), "ny": len(lats), "bands": out,
     }
 
 

@@ -105,7 +105,7 @@ class WxStore:
                 runs.append({"run": rk, "init": a["init"], "fhrs": sorted(a["done"]), "planned": a["fhrs"], "levels": a["levels"]})
             runs.sort(key=lambda r: r["run"], reverse=True)
             ma = dict(mg.attrs)
-            out.append({"id": mid, "name": ma.get("name", mid), "bbox": ma.get("bbox"), "grid": {"ny": ma.get("ny"), "nx": ma.get("nx"), "stride": ma.get("stride")}, "runs": runs})
+            out.append({"id": mid, "name": ma.get("name", mid), "bbox": ma.get("bbox"), "global": bool(ma.get("global")), "kind": ma.get("kind", "forecast"), "grid": {"ny": ma.get("ny"), "nx": ma.get("nx"), "stride": ma.get("stride")}, "runs": runs})
         return out
 
     # ---------------------------------------------------------------- write side
@@ -113,10 +113,13 @@ class WxStore:
         sess = self.repo.writable_session("main")
         return sess, zarr.open_group(sess.store, mode="a")
 
-    def ensure_model(self, model: str, name: str, grid, stride: int, hgt: np.ndarray | None) -> None:
+    def ensure_model(self, model: str, name: str, grid, stride: int, hgt: np.ndarray | None, kind: str = "forecast") -> None:
         sess, root = self.writer()
         mg = root.require_group(model)
         if mg.attrs.get("grid_id") == grid.grid_id and mg.attrs.get("stride") == stride:
+            if mg.attrs.get("name") != name or mg.attrs.get("kind", "forecast") != kind:
+                mg.attrs.update({"name": name, "kind": kind})
+                sess.commit(f"{model}: metadata")
             return
         log.info("initialising grid for %s (%s, %dx%d)", model, grid.grid_id, *grid.lat.shape)
         for k in list(mg.keys()):
@@ -127,15 +130,21 @@ class WxStore:
             a = gg.create_array(nm, shape=(ny, nx), chunks=(min(ny, 512), min(nx, 512)), dtype="float32")
             a[:] = arr
         mg.create_group("runs")
+        bbox = [float(np.nanmin(grid.lon)), float(np.nanmin(grid.lat)), float(np.nanmax(grid.lon)), float(np.nanmax(grid.lat))]
+        is_global = grid.grid_type == "regular_ll" and nx > 1 and (bbox[2] - bbox[0]) + (bbox[2] - bbox[0]) / (nx - 1) >= 359.9
+        if is_global:  # cyclic in longitude: the extent is the whole sphere, not the outer cell centres
+            bbox = [-180.0, -90.0, 180.0, 90.0]
         mg.attrs.update(
             {
+                "global": is_global,
+                "kind": kind,
                 "name": name,
                 "grid_id": grid.grid_id,
                 "grid_type": grid.grid_type,
                 "ny": ny,
                 "nx": nx,
                 "stride": stride,
-                "bbox": [float(np.nanmin(grid.lon)), float(np.nanmin(grid.lat)), float(np.nanmax(grid.lon)), float(np.nanmax(grid.lat))],
+                "bbox": bbox,
             }
         )
         sess.commit(f"{model}: grid {grid.grid_id}")

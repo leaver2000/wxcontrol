@@ -89,6 +89,22 @@ button,select{font:inherit;color:inherit}
 footer{padding:4px max(2vw,12px) 24px;font-size:13px;color:var(--mute);max-width:1100px}
 footer details{margin-top:6px}footer summary{cursor:pointer;color:var(--ink)}
 footer code{font-size:12px}
+.globe{padding:12px max(2vw,12px) 0}
+#globeFig{position:relative;height:min(78vh,640px);border-radius:8px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#0e1a26 0,#05080c 70%);cursor:grab;touch-action:none;color:#e3ebf0}
+#globeFig.grab{cursor:grabbing}#globeFig:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#cGlobe{width:100%;height:100%;display:block}
+#glBezel{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;font-family:"IBM Plex Sans Condensed",system-ui,sans-serif}
+#glBezel .track{fill:none;stroke:rgba(255,255,255,.16);stroke-width:7;stroke-linecap:round}#glBezel .done{fill:none;stroke:var(--acc);stroke-width:7;stroke-linecap:round;opacity:.8}
+#glBezel .tk{stroke:rgba(255,255,255,.4);stroke-width:1}#glBezel .tk.day{stroke:#fff;stroke-width:1.6}
+#glBezel .dl{fill:#d5e3ee;font-size:11px;font-weight:600;text-anchor:middle;dominant-baseline:middle}#glBezel .end{fill:#8da0ad;font-size:11px;text-anchor:middle;dominant-baseline:middle}
+#glBezel .knob{fill:var(--acc);stroke:#fff;stroke-width:2.5}
+.gbox{position:absolute;background:rgba(14,20,27,.78);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 9px;font-size:13px;pointer-events:none}
+#glState{left:12px;top:12px;font-weight:600}#glRead{left:12px;bottom:12px;font-variant-numeric:tabular-nums}#glSun{right:12px;bottom:12px;font-size:12px;color:#a9bac6;max-width:46%}
+#glTag{left:50%;top:12px;transform:translateX(-50%);opacity:0;transition:opacity .2s}#glTag.show{opacity:1}
+#glLev{left:0;top:0;font-weight:700;color:#fff;background:var(--acc);border:0;padding:2px 7px;font-size:12px}
+#glMsg{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5dc}
+@media(max-width:700px){#glSun{display:none}#globeFig{height:min(70vh,520px)}}
+@media(prefers-reduced-motion:reduce){#glTag{transition:none}}
 .scene{padding:0 max(2vw,12px) 12px}.scene .card{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:12px}
 .scene .ch{grid-column:1/-1}#sceneFig{position:relative;height:460px;border-radius:8px;overflow:hidden;background:#0b1015;cursor:grab;touch-action:none}
 #c3d{width:100%;height:100%;display:block}#hud{position:absolute;left:10px;top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 2px #000a;pointer-events:none}#hud .warn{color:#ffd166}
@@ -107,7 +123,7 @@ footer code{font-size:12px}
 <body>
 <header class="top">
   <div class="brand"><h1>Wx Analysis Console</h1><small id="runInfo">Synthetic model run · init Fri 27 Nov 2026 12Z · 0.5° · 21 levels · F000–F120</small></div>
-  <div class="srcpick" id="srcPick" hidden><label>Model <select id="srcModel"></select></label><label>Run <select id="srcRun"></select></label><span class="stat" id="srcStatus" aria-live="polite"></span></div>
+  <div class="srcpick" id="srcPick"><label>Model <select id="srcModel"></select></label><label>Run <select id="srcRun"></select></label><span class="stat" id="srcStatus" aria-live="polite"></span></div>
   <div class="chips" aria-live="polite">
     <div class="chip" id="chipXY"><b>Y X</b><span id="vXY">—</span><small>set on the map</small></div>
     <div class="chip" id="chipZ"><b>Z</b><span id="vZ">—</span><small>set on the Skew-T or meteogram</small></div>
@@ -127,6 +143,20 @@ footer code{font-size:12px}
   <div class="ov ladder glass" id="ladder" aria-label="Level shown (set from Skew-T or meteogram)"></div>
   <div class="ov legend glass"><div class="lt"><span id="lgName"></span><span id="lgUnit"></span></div><canvas id="lgBar" width="300" height="10"></canvas><div class="tk" id="lgTicks"></div><div class="prodlg" id="prodLg"></div></div>
   <div class="ov when glass" id="when"></div>
+</section>
+
+<section class="globe">
+  <article class="card">
+    <div class="ch"><h2>Globe</h2><span class="sub">The map's field and products on a rotating Earth, with day and night. The globe sets <b>Y X</b>, <b>Z</b> and <b>T</b>.</span></div>
+    <div id="globeFig" tabindex="0" role="application" aria-roledescription="globe" aria-label="Globe. Drag to rotate, scroll to zoom, click to choose the point. Drag the pink handle on the level stalk to set the level, and drag around the ring to set the time. Keys: arrows rotate, plus and minus zoom, Page Up and Page Down change level, left and right square brackets change time, Enter picks the point at the centre, Home flies to the selected point.">
+      <canvas id="cGlobe"></canvas>
+      <svg id="glBezel" role="slider" aria-label="Time" aria-valuemin="0"></svg>
+      <div class="gbox" id="glState"></div><div class="gbox" id="glTag" aria-live="polite"></div><div class="gbox" id="glLev" hidden></div>
+      <div class="gbox" id="glRead" hidden></div><div class="gbox" id="glSun"></div>
+      <div id="glMsg">Loading the globe…</div>
+    </div>
+    <div class="hint">Drag to rotate, scroll or pinch to zoom, double-click to fly in. Click sets <b>Y X</b>. Drag the pink handle up or down the level stalk for <b>Z</b>. Drag around the ring for <b>T</b>. Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> rotate, <kbd>PgUp</kbd> <kbd>PgDn</kbd> level, <kbd>[</kbd> <kbd>]</kbd> time, <kbd>Enter</kbd> pick the centre, <kbd>Home</kbd> fly to the point.</div>
+  </article>
 </section>
 
 <section class="lower">
@@ -162,9 +192,10 @@ footer code{font-size:12px}
 
 <script>
 {
-const GEO=/*GEO*/;
+const GEO=/*GEO*/,GEOW=/*GEOW*/;
 /* ================= constants & helpers ================= */
-const LON0=-135,LON1=-55,LAT0=15,LAT1=62,NX=161,NY=95,DG=0.5;
+// synthetic domain: CONUS at 0.5° (default) or the whole globe at 2° (setSyn)
+let LON0=-135,LON1=-55,LAT0=15,LAT1=62,NX=161,NY=95,DG=0.5,SYNG=false;
 const PL_SYN=[1000,975,950,925,900,850,800,750,700,650,600,550,500,450,400,350,300,250,200,150,100];
 let PL=PL_SYN.slice();
 let NT=121,INIT=Date.UTC(2026,10,27,12),STEPS=Array.from({length:121},(_,i)=>i);
@@ -176,7 +207,8 @@ const DOW=['SUN','MON','TUE','WED','THU','FRI','SAT'],MON=['JAN','FEB','MAR','AP
 const pad=(n,w=2)=>String(n).padStart(w,'0');
 const vt=t=>new Date(INIT+(STEPS[t]??t)*3600e3);
 const fmtT=t=>{const d=vt(t);return `${DOW[d.getUTCDay()]} ${pad(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${pad(d.getUTCHours())}Z`};
-const fT=t=>'F'+pad(STEPS[t]??t,3);
+let REAN=false; // reanalysis source (ERA5): steps are analysis times, not forecast hours
+const fT=t=>REAN?'ANL '+pad(vt(t).getUTCHours())+'Z':'F'+pad(STEPS[t]??t,3);
 const fmtLL=(la,lo)=>`${Math.abs(la).toFixed(2)}°${la>=0?'N':'S'} ${Math.abs(lo).toFixed(2)}°${lo>=0?'E':'W'}`;
 const levName=li=>li?PL[li-1]+' hPa':'Surface';
 const esat=T=>6.112*Math.exp(17.67*T/(T+243.5));
@@ -186,11 +218,23 @@ const wsat=(p,T)=>{const e=esat(T);return EPS*e/Math.max(p-e,1)};
 const cloudF=rh=>Math.pow(clamp((rh-72)/26,0,1),1.3);
 const dirSpd=(u,v)=>[(Math.atan2(-u,-v)/D2R+360)%360,Math.hypot(u,v)];
 const STN=[['KOFF','Offutt AFB',41.12,-95.91],['KBLV','Scott AFB',38.55,-89.85],['KBAD','Barksdale AFB',32.50,-93.66],['KDMA','Davis-Monthan AFB',32.17,-110.88],['KORD','Chicago',41.98,-87.90],['KDEN','Denver',39.86,-104.67],['KDFW','Dallas–Fort Worth',32.90,-97.04],['KATL','Atlanta',33.64,-84.43],['KMSP','Minneapolis',44.88,-93.22],['KSEA','Seattle',47.45,-122.31],['KBOS','Boston',42.36,-71.01],['KSLC','Salt Lake City',40.79,-111.98],['KMIA','Miami',25.79,-80.29],['CYYC','Calgary',51.12,-114.02]];
+STN.push(['EGLL','London Heathrow',51.47,-0.45],['ETAR','Ramstein AB',49.44,7.60],['LIPA','Aviano AB',46.03,12.60],['OKAS','Ali Al Salem AB',29.35,47.52],['RJTY','Yokota AB',35.75,139.35],['RKSO','Osan AB',37.09,127.03],['PGUA','Andersen AFB',13.58,144.93],['PHIK','Hickam AFB',21.32,-157.92],['PAED','Elmendorf AFB',61.25,-149.81],['BGTL','Pituffik SB',76.53,-68.70],['FJDG','Diego Garcia',-7.31,72.41],['YSSY','Sydney',-33.95,151.18],['SBGR','São Paulo',-23.43,-46.47],['FAOR','Johannesburg',-26.14,28.25],['VIDP','Delhi',28.57,77.10],['NZCM','McMurdo',-77.85,166.67]);
+const inDom=(la,lo)=>la>DOM.lat0&&la<DOM.lat1&&lo>DOM.lon0&&lo<DOM.lon1;
 const stnNear=(la,lo)=>STN.find(s=>Math.abs(s[2]-la)<0.05&&Math.abs(s[3]-lo)<0.05);
 
 /* ================= land mask & terrain ================= */
-const LAND=new Float32Array(NX*NY);{let v=+GEO.m0,k=0;for(const n of GEO.m){LAND.fill(v,k,k+n);k+=n;v=1-v}}
-function landAt(lon,lat){const fx=clamp((lon-LON0)/DG,0,NX-1.001),fy=clamp((lat-LAT0)/DG,0,NY-1.001),i=fx|0,j=fy|0,a=fx-i,b=fy-j,o=j*NX+i;return (LAND[o]*(1-a)+LAND[o+1]*a)*(1-b)+(LAND[o+NX]*(1-a)+LAND[o+NX+1]*a)*b}
+const rleMask=(G,n)=>{const M=new Float32Array(n);let v=+G.m0,k=0;for(const r of G.m){M.fill(v,k,k+r);k+=r;v=1-v}return M};
+const LAND=rleMask(GEO,161*95),LANDW=rleMask(GEOW,361*181);
+const bil=(M,n,fx,fy)=>{const i=fx|0,j=fy|0,a=fx-i,b=fy-j,o=j*n+i;return (M[o]*(1-a)+M[o+1]*a)*(1-b)+(M[o+n]*(1-a)+M[o+n+1]*a)*b};
+function landAt(lon,lat){
+  if(!SYNG||(lon>-135&&lon<-55&&lat>15&&lat<62))return bil(LAND,161,clamp((lon+135)/0.5,0,159.999),clamp((lat-15)/0.5,0,93.999));
+  lon=((lon+180)%360+360)%360-180;return bil(LANDW,361,clamp(lon+180,0,359.999),clamp(lat+90,0,179.999))}
+// global terrain outside North America (synthetic global only): broad plateaus and ranges, metres
+const RANGES=[[4600,88,33,11,4.5],[3000,96,30,5,4],[1800,10,46,3.5,1.4],[1500,38,1,5,9],[2100,39,10,4,4],[1400,54,32,10,4.5],[1500,100,47,12,4],[2600,-41,73,9,7],[900,14,63,4,7],[1400,-4,32,6,2],[1200,26,-27,7,5],[700,147,-34,3,6],[900,59,58,2,9],[1500,72,41,6,3],[1300,-73,4,3,6]];
+function terrainW(lon,lat){let h=0;for(const[a,x,y,sx,sy]of RANGES){const dx=((lon-x+540)%360)-180;h+=a*Math.exp(-((dx/sx)**2+((lat-y)/sy)**2))}
+  h+=3600*Math.exp(-(((lon-(-70-0.12*(lat+20)))/2.2)**2))*box(lat,-54,10,2); // Andes
+  h+=2800*sig((-72-lat)/2)+700*sig((-62-lat)/2); // Antarctic ice
+  return h}
 function terrain(lon,lat){
   const l=landAt(lon,lat);if(l<0.01)return 0;
   const rx=-106-Math.max(0,lat-40)*0.95-Math.max(0,40-lat)*0.2;
@@ -200,6 +244,7 @@ function terrain(lon,lat){
   h+=1700*box(lon,-107,-97.5,1.2)*box(lat,17,29,1.2);
   h+=650*Math.exp(-(((lon-(-82+(lat-37)*1.15))/2)**2))*box(lat,33.5,46,1);
   h+=1100*(1-sig((lon+101)/2.2))*sig((lon+117)/1.5)*box(lat,28,54,2);
+  if(SYNG)h+=terrainW(lon,lat);
   return Math.max(0,h)*clamp(l*1.2,0,1);
 }
 
@@ -211,26 +256,27 @@ function Az(p){const b=35+190*(1-p/1000);return p<250?b*Math.sqrt(p/250):b}
 const ATP=[[1000,6],[850,7],[700,7],[500,5.5],[400,4],[300,1],[250,-1],[200,-3],[100,-1]];
 function AT(p){for(let i=1;i<ATP.length;i++)if(p>=ATP[i][0]){const[p0,a0]=ATP[i-1],[p1,a1]=ATP[i];return a0+(a1-a0)*Math.log(p0/p)/Math.log(p0/p1)}return -1}
 function ctx(lon,lat,t){
-  const cl=Math.cos(lat*D2R),a1=1+0.35*Math.sin(Math.PI*Math.min(t,100)/100);
-  const xT1=-119+0.34*t,th1=2*Math.PI/55*(lon-xT1)+Math.PI,G1=Math.exp(-(((lat-44)/11)**2));
-  const xT2=-101+0.55*t,th2=2*Math.PI/26*(lon-xT2)+Math.PI,G2=Math.exp(-(((lat-50+0.04*t)/7)**2));
+  const al=SYNG?Math.abs(lat):lat,cl=Math.cos(lat*D2R),a1=1+0.35*Math.sin(Math.PI*Math.min(t,100)/100),hs=SYNG&&lat<0?71:0; // southern waves out of phase
+  const xT1=-119+hs+0.34*t,th1=2*Math.PI/(SYNG?360/7:55)*(lon-xT1)+Math.PI,G1=Math.exp(-(((al-44)/11)**2));
+  const xT2=-101+hs*0.6+0.55*t,th2=2*Math.PI/(SYNG?360/14:26)*(lon-xT2)+Math.PI,G2=Math.exp(-(((al-50+0.04*t)/7)**2));
   const cx=xT1+9+0.06*t,cy=37+0.09*t,ca=25+70*Math.sin(Math.PI*Math.min(t,110)/110);
-  const dx=(lon-cx)*cl,dy=lat-cy;
-  const n=0.5*Math.sin(0.83*lon+0.21*t+1.3*Math.sin(0.5*lat))*Math.sin(0.61*lat-0.13*t+0.9)+0.5*Math.sin(1.7*lon-0.9*lat+0.35*t);
+  const dx=(SYNG?((lon-cx+540)%360)-180:lon-cx)*cl,dy=al-cy;
+  const k1=SYNG?2*Math.PI*48/360:0.83,k2=SYNG?2*Math.PI*97/360:1.7; // whole wavenumbers in global mode (no seam at 180°)
+  const n=0.5*Math.sin(k1*lon+0.21*t+1.3*Math.sin(0.5*lat))*Math.sin(0.61*lat-0.13*t+0.9)+0.5*Math.sin(k2*lon-0.9*lat+0.35*t);
   let W=Math.pow(Math.max(0,-Math.sin(th1+0.27)),2.5)*G1*a1*0.8+Math.exp(-(((dx-2.5)/6)**2+((dy-1.5)/4.5)**2))*ca/95+Math.pow(Math.max(0,-Math.sin(th2)),3)*G2*0.4;
   W=clamp(W*(0.85+0.3*n)+0.06*n,0,1);
   const m=clamp(-Math.sin(th1+0.3)*G1*1.2+0.6*Math.exp(-(((dx-2)/7)**2+((dy+1)/6)**2))*ca/95,-1,1);
   const land=landAt(lon,lat),h=terrain(lon,lat);
-  const src=clamp(1-0.35*(1-land)-0.45*sig((33-lat)/3)*(0.5+0.5*Math.max(0,m)),0.3,1);
+  const src=clamp(1-0.35*(1-land)-0.45*sig((33-al)/3)*(0.5+0.5*Math.max(0,m)),0.3,1);
   const sh=(((t+12+lon/15)%24)+24)%24,dA=(0.25+0.75*land)*5.5*(1-0.65*W)*Math.sin(2*Math.PI*(sh-9)/24);
-  return{lon,lat,t,cl,a1,th1,G1,th2,G2,cx,ca,dy,W,m,land,h,src,dA,sh,T0:297-0.72*(lat-20),ztp:Math.max(8500,16000-230*(lat-20))};
+  return{lon,lat,al,t,cl,a1,th1,G1,th2,G2,cx,ca,dy,W,m,land,h,src,dA,sh,T0:SYNG?301-45*Math.sin(lat*D2R)**2:297-0.72*(lat-20),ztp:SYNG?clamp(16000-230*(al-20),8500,16800):Math.max(8500,16000-230*(lat-20))};
 }
-function zPert(c,p){const s=1-p/1000,tl=0.75*s,az=Az(p),dxp=(c.lon-(c.cx-4*s))*c.cl,r2=(dxp/6.5)**2+(c.dy/5.5)**2;
+function zPert(c,p){const s=1-p/1000,tl=0.75*s,az=Az(p),dxp=(SYNG?((c.lon-(c.cx-4*s)+540)%360)-180:c.lon-(c.cx-4*s))*c.cl,r2=(dxp/6.5)**2+(c.dy/5.5)**2;
   return az*c.a1*Math.cos(c.th1+tl)*c.G1+0.4*az*Math.cos(c.th2+0.7*tl)*c.G2-c.ca*(1-0.45*s)*Math.exp(-r2)}
-function zTot(c,p){return zstd(p)-Hb(p)*Math.tanh((c.lat-38)/12)+zPert(c,p)}
+function zTot(c,p){return zstd(p)-Hb(p)*Math.tanh((c.al-38)/12)+zPert(c,p)}
 function mslpC(c){return 1013.25+(zTot(c,1000)-zstd(1000))/8.3}
 function Tbase(c,z){return z<c.ztp?c.T0-0.0062*z:c.T0-0.0062*c.ztp+0.0012*(z-c.ztp)}
-function Tp(c,p){const tl=0.375*(1-p/1000),at=AT(p);return at*(-Math.sin(c.th1+tl))*c.G1*c.a1+0.4*at*(-Math.sin(c.th2+tl))*c.G2-5.5*Math.max(0,c.m)*Math.exp(-(((p-520)/170)**2))*sig((41-c.lat)/3)}
+function Tp(c,p){const tl=0.375*(1-p/1000),at=AT(p);return at*(-Math.sin(c.th1+tl))*c.G1*c.a1+0.4*at*(-Math.sin(c.th2+tl))*c.G2-5.5*Math.max(0,c.m)*Math.exp(-(((p-520)/170)**2))*sig((41-c.al)/3)}
 function Dd(c,p,z){let d=4+22*Math.pow(Math.max(0,1-p/1000),1.3);d*=c.m>0?1-0.55*c.m:1-0.9*c.m;if(p>700)d*=c.src;
   d*=1-0.88*c.W*Math.exp(-(((p-700)/330)**2));d+=25*clamp((z-c.ztp)/1800,0,1);return Math.max(0.3,d)}
 function omegaP(c,p){ // Pa/s, negative = rising; synthetic: ascent ahead of the trough, subsidence behind it
@@ -239,7 +285,8 @@ function omegaP(c,p){ // Pa/s, negative = rising; synthetic: ascent ahead of the
 function diurn(c,zagl){return c.dA*(c.dA>0?Math.exp(-zagl/1000):Math.exp(-zagl/220))}
 function fric(u,v,zagl,land){if(zagl>=1200)return[u,v];const q=zagl/1200,fac=lerp(land>0.5?0.5:0.68,1,q),a=(land>0.5?32:18)*(1-q)*D2R,cs=Math.cos(a),sn=Math.sin(a);return[(u*cs-v*sn)*fac,(u*sn+v*cs)*fac]}
 function capw(w){const s=Math.hypot(w[0],w[1]);return s>90?[w[0]*90/s,w[1]*90/s]:w}
-function geo(zE,zW,zN,zS,lat,d){const f=2*OM*Math.sin(Math.max(lat,16)*D2R);return[-g/f*(zN-zS)/(2*d*111195),g/f*(zE-zW)/(2*d*111195*Math.cos(lat*D2R))]}
+const fcor=lat=>SYNG?2*OM*Math.sin((lat<0?-1:1)*Math.max(Math.abs(lat),12)*D2R):2*OM*Math.sin(Math.max(lat,16)*D2R);
+function geo(zE,zW,zN,zS,lat,d){const f=fcor(lat);return[-g/f*(zN-zS)/(2*d*111195),g/f*(zE-zW)/(2*d*111195*Math.cos(lat*D2R))]}
 function sfcState(c,ps,u,v){
   const Tb=Tbase(c,c.h)+Tp(c,ps)-273.15,T=Tb+c.dA,Td=Math.min(Tb-Dd(c,ps,c.h),T);
   const T850=Tbase(c,zstd(850))+Tp(c,850)-273.15+diurn(c,Math.max(0,zTot(c,850)-c.h));
@@ -264,15 +311,18 @@ function synthColumn(lon,lat,t){
   if(colCache.size>6000)colCache.clear();colCache.set(key,r);return r;
 }
 const gridCache=new Map();
+function setSyn(kind){const g=kind==='global';if(g===SYNG&&kind)return;SYNG=g;
+  [LON0,LON1,LAT0,LAT1,DG]=g?[-180,180,-88,88,2]:[-135,-55,15,62,0.5];NX=Math.round((LON1-LON0)/DG)+1;NY=Math.round((LAT1-LAT0)/DG)+1;
+  colCache.clear();gridCache.clear()}
 function synthGrid(li,t){
   const key=li+'_'+t;let G=gridCache.get(key);if(G)return G;
   const N=NX*NY,p=li?PL_SYN[li-1]:1000,C=new Array(N),Zw=new Float32Array(N);
   G={li,t,g:{lon0:LON0,lat0:LAT0,dlon:DG,dlat:DG,nx:NX,ny:NY},W:new Float32Array(N).fill(NaN),T:new Float32Array(N),RH:new Float32Array(N),U:new Float32Array(N),V:new Float32Array(N),S:new Float32Array(N),CF:new Float32Array(N),PR:new Float32Array(N),SN:new Uint8Array(N),ISO:new Float32Array(N),BG:new Uint8Array(N)};
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k=j*NX+i,c=ctx(LON0+i*DG,LAT0+j*DG,t);C[k]=c;Zw[k]=zTot(c,p)}
-  const dz=(k,i,j)=>{const iE=Math.min(i+1,NX-1),iW=Math.max(i-1,0),jN=Math.min(j+1,NY-1),jS=Math.max(j-1,0);return[Zw[j*NX+iE],Zw[j*NX+iW],Zw[jN*NX+i],Zw[jS*NX+i],(iE-iW)/2,(jN-jS)/2]};
+  const dz=(k,i,j)=>{const iE=i+1<NX?i+1:SYNG?1:NX-1,iW=i>0?i-1:SYNG?NX-2:0,jN=Math.min(j+1,NY-1),jS=Math.max(j-1,0);return[Zw[j*NX+iE],Zw[j*NX+iW],Zw[jN*NX+i],Zw[jS*NX+i],SYNG?1:(iE-iW)/2,(jN-jS)/2]};
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
     const k=j*NX+i,c=C[k],lat=c.lat,[zE,zW,zN,zS,fx,fy]=dz(k,i,j);
-    const f=2*OM*Math.sin(Math.max(lat,16)*D2R);
+    const f=fcor(lat);
     const ug=-g/f*(zN-zS)/(2*fy*DG*111195),vg=g/f*(zE-zW)/(2*fx*DG*111195*Math.cos(lat*D2R));
     const mslp=mslpC(c),ps=mslp*Math.exp(-c.h/8200);
     if(!li){
@@ -309,12 +359,12 @@ function fetchPoint(k,lat,lon){if(SRC.pending.has(k))return;SRC.pending.add(k);s
   getJSON(`${API}/point?model=${enc(SRC.model)}&run=${enc(SRC.run)}&lat=${lat}&lon=${lon}`)
     .then(js=>{SRC.points.set(k,{cols:pointToCols(js)});setStatus('')})
     .catch(e=>{SRC.points.set(k,{error:String(e.message||e)});setStatus('Point: '+(e.message||e))})
-    .finally(()=>{SRC.pending.delete(k);if(SRC.points.size>30)SRC.points.delete(SRC.points.keys().next().value);sk.over=1;mt.base=mt.over=1;chips();sched()})}
+    .finally(()=>{SRC.pending.delete(k);if(SRC.points.size>30)SRC.points.delete(SRC.points.keys().next().value);sk.over=1;mt.base=mt.over=1;chips();sched();for(const f of dataSubs)f('point')})}
 function pointToCols(js){const byF=new Map(js.steps.map(s=>[s.fhr,s]));
   return STEPS.map(f=>{const s=byF.get(f);if(!s)return null;const d=new Date(s.valid),sh=((d.getUTCHours()+js.lon/15)%24+24)%24,ps=nn(s.sfc.p),h=nn(js.h);
     const lev=js.levels.map((p,j)=>{const T=nn(s.lev.t[j]),Td=nn(s.lev.td[j]),z=nn(s.lev.z[j]),rh=rhf(T,Td);return{p,z,zagl:Math.max(0,z-h),T,Td,rh,cf:cloudF(rh),u:nn(s.lev.u[j]),v:nn(s.lev.v[j]),w:s.lev.w?nn(s.lev.w[j]):NaN,bg:p>ps}});
     const T=nn(s.sfc.T),Td=nn(s.sfc.Td);
-    return{lon:js.lon,lat:js.lat,t:f,h,ps,mslp:nn(s.sfc.mslp),sh,srv:s.parcel,lev,
+    return{lon:js.lon,lat:js.lat,t:f,h,ps,mslp:nn(s.sfc.mslp),sh,srv:s.parcel,lev,sun:s.sun&&s.sun.el!=null?{el:s.sun.el,az:s.sun.az,src:'server'}:null,
       sfc:{p:ps,z:h,zagl:0,T,Td,u:nn(s.sfc.u),v:nn(s.sfc.v),rh:rhf(T,Td),gust:nn(s.sfc.gust),pr:nn(s.sfc.pr)||0,snow:!!s.sfc.snow,tcc:nn(s.sfc.tcc)||0,refc:nn(s.sfc.refc)}}})}
 const LAYER_BANDS={wind:'',temp:'t',rh:'rh',clouds:'cf',precip:'pr,sn',cape:'sbcape',refc:'refc'};
 function wantBands(){const o=ov(),b=['u','v','iso','bg'];if(LAYER_BANDS[layer])b.push(...LAYER_BANDS[layer].split(','));if(o.temp)b.push('t');if(o.omega&&S.z)b.push('w');return[...new Set(b)].join(',')}
@@ -338,6 +388,7 @@ const subs=[];
 function setState(patch,src){const ch={};for(const k in patch){let v=patch[k];if(k==='z')v=clamp(Math.round(v),0,PL.length);if(k==='t')v=clamp(Math.round(v),0,NT-1);if(k==='lat')v=clamp(v,DOM.lat0+0.5,DOM.lat1-0.5);if(k==='lon')v=clamp(v,DOM.lon0+0.5,DOM.lon1-0.5);if(S[k]!==v){S[k]=v;ch[k]=1}}
   if(Object.keys(ch).length)for(const f of subs)f(ch,src)}
 const subscribe=f=>subs.push(f);
+const dataSubs=[],onData=f=>dataSubs.push(f); // remote data arrived (views that only redraw on state changes listen here)
 const series=()=>{const out=[];for(let t=0;t<NT;t++)out.push(column(S.lon,S.lat,t));return out};
 
 /* ================= canvas helper ================= */
@@ -389,28 +440,35 @@ const mY=lat=>Math.log(Math.tan(Math.PI/4+lat*D2R/2))/D2R,imY=y=>(2*Math.atan(Ma
 const view={clon:-95,cy:mY(39),k:10};let MW=0,MH=0;
 const proj=(lon,lat)=>[MW/2+(lon-view.clon)*view.k,MH/2-(mY(lat)-view.cy)*view.k];
 const unproj=(x,y)=>[view.clon+(x-MW/2)/view.k,imY(view.cy-(y-MH/2)/view.k)];
-function fitView(){const r=mapEl.getBoundingClientRect();MW=r.width;MH=r.height;const kx=MW/((DOM.lon1-DOM.lon0)*0.82),ky=MH/((mY(DOM.lat1)-mY(DOM.lat0))*0.85);view.k=Math.max(kx,ky)*0.98;view.clon=(DOM.lon0+DOM.lon1)/2;view.cy=(mY(DOM.lat0)+mY(DOM.lat1))/2;clampView()}
-function clampView(){const L0=DOM.lon0,L1=DOM.lon1,Y0=mY(DOM.lat0),Y1=mY(DOM.lat1);view.k=clamp(view.k,Math.max(MW/(L1-L0),MH/(Y1-Y0))*0.9,240);const hw=MW/2/view.k,hh=MH/2/view.k,mx=(L1-L0)/2,my=(Y1-Y0)/2;view.clon=clamp(view.clon,L0+Math.min(hw,mx),L1-Math.min(hw,mx));view.cy=clamp(view.cy,Y0+Math.min(hh,my),Y1-Math.min(hh,my))}
-const decoded=['c','b','s'].map(k=>GEO[k].map(a=>{const pts=[];let x=a[0],y=a[1];pts.push([x/10,y/10]);for(let i=2;i<a.length;i+=2){x+=a[i];y+=a[i+1];pts.push([x/10,y/10])}return pts}));
+function fitView(){const r=mapEl.getBoundingClientRect();MW=r.width;MH=r.height;const kx=MW/((DOM.lon1-DOM.lon0)*0.82),ky=MH/((mY(mLat1())-mY(mLat0()))*0.85);view.k=Math.max(kx,ky)*0.98;view.clon=(DOM.lon0+DOM.lon1)/2;view.cy=(mY(mLat0())+mY(mLat1()))/2;clampView()}
+function clampView(){const L0=DOM.lon0,L1=DOM.lon1,Y0=mY(mLat0()),Y1=mY(mLat1());view.k=clamp(view.k,Math.max(MW/(L1-L0),MH/(Y1-Y0))*0.9,240);const hw=MW/2/view.k,hh=MH/2/view.k,mx=(L1-L0)/2,my=(Y1-Y0)/2;view.clon=clamp(view.clon,L0+Math.min(hw,mx),L1-Math.min(hw,mx));view.cy=clamp(view.cy,Y0+Math.min(hh,my),Y1-Math.min(hh,my))}
+const decLines=G0=>['c','b','s'].map(k=>(G0[k]||[]).map(a=>{const pts=[];let x=a[0],y=a[1];pts.push([x/10,y/10]);for(let i=2;i<a.length;i+=2){x+=a[i];y+=a[i+1];pts.push([x/10,y/10])}return pts})),decoded=decLines(GEO),decodedW=decLines(GEOW);
+const isGlobal=()=>DOM.lon1-DOM.lon0>300,basemap=()=>DOM.lon1-DOM.lon0>150?decodedW:decoded;
+const mLat0=()=>Math.max(DOM.lat0,-82),mLat1=()=>Math.min(DOM.lat1,82);
 let G=null;
-function drawField(){
-  const L=LAYERS[layer],sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc);
-  const off=drawField.off||(drawField.off=document.createElement('canvas'));off.width=w;off.height=h;const ox=off.getContext('2d'),img=ox.createImageData(w,h),D=img.data;
-  const A=G[L.f],span=L.hi-L.lo,isP=layer==='precip',g=G.g,n=g.nx,dim=fillsActive(ov());
-  const lons=new Float32Array(w);for(let i=0;i<w;i++)lons[i]=view.clon+((i+.5)*sc-MW/2)/view.k;
-  for(let j=0;j<h;j++){const lat=imY(view.cy-((j+.5)*sc-MH/2)/view.k);const fy=(lat-g.lat0)/g.dlat;
-    for(let i=0;i<w;i++){const o=(j*w+i)*4,fx=(lons[i]-g.lon0)/g.dlon;
-      if(fx<0||fy<0||fx>n-1||fy>g.ny-1){D[o]=11;D[o+1]=15;D[o+2]=20;D[o+3]=255;continue}
+/* Rasters take a target: its pixel size and pixel -> lon/lat mapping, so the map (Mercator) and the
+   globe (equirectangular texture) share one implementation. bgA: alpha outside the data (map 255, globe 0). */
+function rasterField(Gd,ox,w,h,lonOf,latOf,bgA=255){
+  const L=LAYERS[layer],img=ox.createImageData(w,h),D=img.data;
+  const A=Gd[L.f],span=L.hi-L.lo,isP=layer==='precip',g=Gd.g,n=g.nx,dim=fillsActive(ov()),wrap=g.dlon*n>=359;
+  const lons=new Float32Array(w);for(let i=0;i<w;i++)lons[i]=lonOf(i);
+  for(let j=0;j<h;j++){const lat=latOf(j);const fy=(lat-g.lat0)/g.dlat;
+    for(let i=0;i<w;i++){const o=(j*w+i)*4;let fx=(lons[i]-g.lon0)/g.dlon;if(wrap&&fx<0)fx+=360/g.dlon;if(wrap&&fx>n-1&&fx<360/g.dlon)fx=n-1;
+      if(fx<0||fy<0||fx>n-1||fy>g.ny-1){D[o]=11;D[o+1]=15;D[o+2]=20;D[o+3]=bgA;continue}
       const ii=Math.min(fx|0,n-2),jj=Math.min(fy|0,g.ny-2),a=fx-ii,b=fy-jj,q=jj*n+ii;
       let v=(A[q]*(1-a)+A[q+1]*a)*(1-b)+(A[q+n]*(1-a)+A[q+n+1]*a)*b;
-      if(v!==v){if(L.nanLow&&G.U[q]===G.U[q])v=L.lo;else{D[o]=11;D[o+1]=15;D[o+2]=20;D[o+3]=255;continue}}
+      if(v!==v){if(L.nanLow&&Gd.U[q]===Gd.U[q])v=L.lo;else{D[o]=11;D[o+1]=15;D[o+2]=20;D[o+3]=bgA;continue}}
       const nI=clamp(((v-L.lo)/span*255)|0,0,255);let lut=L.lut;
-      if(isP&&G.SN[q]&&v>0.05)lut=SNOWLUT;
-      const bg=(G.BG[q]*(1-a)+G.BG[q+1]*a)*(1-b)+(G.BG[q+n]*(1-a)+G.BG[q+n+1]*a)*b,m=1-0.58*bg;
+      if(isP&&Gd.SN[q]&&v>0.05)lut=SNOWLUT;
+      const bg=(Gd.BG[q]*(1-a)+Gd.BG[q+1]*a)*(1-b)+(Gd.BG[q+n]*(1-a)+Gd.BG[q+n+1]*a)*b,m=1-0.58*bg;
       let r=lut[nI*3]*m,gg=lut[nI*3+1]*m,bl=lut[nI*3+2]*m;
       if(dim){const y=.3*r+.59*gg+.11*bl;r=(r*.35+y*.65)*.5;gg=(gg*.35+y*.65)*.5;bl=(bl*.35+y*.65)*.55}
       D[o]=r;D[o+1]=gg;D[o+2]=bl;D[o+3]=255}}
-  ox.putImageData(img,0,0);
+  return img}
+function drawField(){
+  const sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc);
+  const off=drawField.off||(drawField.off=document.createElement('canvas'));off.width=w;off.height=h;const ox=off.getContext('2d');
+  ox.putImageData(rasterField(G,ox,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k)),0,0);
   const{x}=fitCanvas(cF);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(off,0,0,w*sc,h*sc);
 }
 /* ================= standard level products =================
@@ -447,27 +505,31 @@ function dField(G,k){G._d||(G._d={});if(G._d[k])return G._d[k];const g=G.g,n=g.n
   return G._d[k]=A}
 function rangeOf(G,A,key){G._r||(G._r={});if(G._r[key])return G._r[key];let lo=Infinity,hi=-Infinity;for(const v of A){if(v<lo)lo=v;if(v>hi)hi=v}return G._r[key]=[lo,hi]}
 function segsOf(G,A,key,lv){G._c||(G._c={});const k=key+'@'+lv;if(!G._c[k]){const g=G.g,seg=[];contour((i,j)=>A[j*g.nx+i],g.nx,g.ny,lv,(i,j)=>i,(i,j)=>j,seg);G._c[k]=seg}return G._c[k]}
-function drawContours(x,A,key,levels,style,fmt,labels,pri){
-  const g=G.g,pg=(i,j)=>proj(g.lon0+i*g.dlon,g.lat0+j*g.dlat),every=Math.max(46,Math.round(g.nx/3));
+const MAPP={proj:(lo,la)=>proj(lo,la),get W(){return MW},get H(){return MH}};
+function drawContours(x,A,key,levels,style,fmt,labels,pri,P=MAPP){
+  const g=G.g,pg=(i,j)=>P.proj(g.lon0+i*g.dlon,g.lat0+j*g.dlat),every=Math.max(46,Math.round(g.nx/3)),MW=P.W,MH=P.H;
   for(const lv of levels){const seg=segsOf(G,A,key,lv);if(!seg.length)continue;const st=style(lv);x.strokeStyle=st.c;x.lineWidth=st.w;x.setLineDash(st.d||[]);x.beginPath();
-    for(let q=0;q<seg.length;q+=2){const a=pg(seg[q][0],seg[q][1]),b=pg(seg[q+1][0],seg[q+1][1]);x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}x.stroke();
+    for(let q=0;q<seg.length;q+=2){const a=pg(seg[q][0],seg[q][1]),b=pg(seg[q+1][0],seg[q+1][1]);if(Math.abs(a[0]-b[0])>MW/2)continue;x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}x.stroke();
     if(fmt)for(let q=0;q<seg.length;q+=every){const a=pg((seg[q][0]+seg[q+1][0])/2,(seg[q][1]+seg[q+1][1])/2);if(a[0]>30&&a[1]>30&&a[0]<MW-90&&a[1]<MH-30)labels.push([a[0],a[1],fmt(lv),st.lc||'#fff',pri])}}
   x.setLineDash([])}
 function stepLevels(lo,hi,iv,from){const out=[];if(!(hi>=lo))return out;for(let v=Math.ceil(Math.max(lo,from??-Infinity)/iv)*iv;v<=hi;v+=iv)out.push(+v.toFixed(6));return out}
 function drawFills(x,o){
+  const sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc),off=drawFills.off||(drawFills.off=document.createElement('canvas'));off.width=w;off.height=h;
+  const ox=off.getContext('2d'),img=rasterFills(G,ox,o,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k));
+  if(!img)return;ox.putImageData(img,0,0);x.imageSmoothingEnabled=true;x.drawImage(off,0,0,w*sc,h*sc)}
+function rasterFills(G,ox,o,w,h,lonOf,latOf){
   const fills=[];
   if(o.isotach){const m=ISOTACH[jetMode(levP())];fills.push([dField(G,'kt'),v=>{for(let i=m.fill.length-1;i>=0;i--)if(v>=m.fill[i])return m.cols[i];return null}])}
   if(o.vadv&&S.z)fills.push([dField(G,'vadv'),v=>{const a=Math.abs(v);for(let i=VADV.lv.length-1;i>=0;i--)if(a>=VADV.lv[i])return(v>0?VADV.pos:VADV.neg)[i];return null}]);
-  if(!fills.length)return;
-  const sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc),off=drawFills.off||(drawFills.off=document.createElement('canvas'));off.width=w;off.height=h;
-  const ox=off.getContext('2d'),img=ox.createImageData(w,h),D=img.data,g=G.g,n=g.nx;
-  for(let j=0;j<h;j++){const lat=imY(view.cy-((j+.5)*sc-MH/2)/view.k),fy=(lat-g.lat0)/g.dlat;if(fy<0||fy>g.ny-1)continue;
-    for(let i=0;i<w;i++){const fx=(view.clon+((i+.5)*sc-MW/2)/view.k-g.lon0)/g.dlon;if(fx<0||fx>n-1)continue;
+  if(!fills.length)return null;
+  const img=ox.createImageData(w,h),D=img.data,g=G.g,n=g.nx;
+  for(let j=0;j<h;j++){const lat=latOf(j),fy=(lat-g.lat0)/g.dlat;if(fy<0||fy>g.ny-1)continue;
+    for(let i=0;i<w;i++){const fx=(lonOf(i)-g.lon0)/g.dlon;if(fx<0||fx>n-1)continue;
       const ii=Math.min(fx|0,n-2),jj=Math.min(fy|0,g.ny-2),a=fx-ii,b=fy-jj,q=jj*n+ii;let col=null;
       for(const[A,f]of fills){const v=(A[q]*(1-a)+A[q+1]*a)*(1-b)+(A[q+n]*(1-a)+A[q+n+1]*a)*b;if(v===v){const c=f(v);if(c)col=c}}
       if(col){const o4=(j*w+i)*4;D[o4]=col[0];D[o4+1]=col[1];D[o4+2]=col[2];D[o4+3]=col[3]*255}}}
-  ox.putImageData(img,0,0);x.imageSmoothingEnabled=true;x.drawImage(off,0,0,w*sc,h*sc)}
-function jetMaxima(x){ // label the core of each jet streak / low-level jet: the maximum of its ~5° block that beats its neighbours
+  return img}
+function jetMaxima(x,P=MAPP){const proj=P.proj,MW=P.W,MH=P.H; // label the core of each jet streak / low-level jet: the maximum of its ~5° block that beats its neighbours
   const m=ISOTACH[jetMode(levP())],A=dField(G,'kt'),g=G.g,bs=Math.max(3,Math.round(5/g.dlon)),bx=Math.ceil(g.nx/bs),by=Math.ceil(g.ny/bs),best=new Array(bx*by).fill(null);
   for(let j=0;j<g.ny;j++)for(let i=0;i<g.nx;i++){const v=A[j*g.nx+i];if(!(v>=m.max))continue;const b=((j/bs)|0)*bx+((i/bs)|0);if(!best[b]||v>best[b][0])best[b]=[v,i,j]}
   x.font=`700 12px ${FONT}`;x.textAlign='center';x.textBaseline='middle';
@@ -475,15 +537,15 @@ function jetMaxima(x){ // label the core of each jet streak / low-level jet: the
     for(let dj=-1;dj<=1&&top;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;if(cbx+di<0||cbx+di>=bx||cby+dj<0||cby+dj>=by)continue;const nb=(cby+dj)*bx+cbx+di;if(best[nb]&&best[nb][0]>c[0]){top=false;break}}
     if(!top)continue;const[a,bb]=proj(g.lon0+c[1]*g.dlon,g.lat0+c[2]*g.dlat);if(a<10||bb<10||a>MW-10||bb>MH-10)continue;
     const t=`${m.tag} ${Math.round(c[0])}`;x.lineWidth=3.5;x.strokeStyle='rgba(10,14,20,.85)';x.strokeText(t,a,bb);x.fillStyle='#ffe066';x.fillText(t,a,bb)}}
-function drawProducts(x,o){
+function drawProducts(x,o,P=MAPP){
   const labels=[],p=levP(),A=G.ISO;
-  if(o.isotach){const m=ISOTACH[jetMode(p)],K=dField(G,'kt'),[lo,hi]=rangeOf(G,K,'kt');drawContours(x,K,'kt',stepLevels(lo,hi,m.step,m.from),()=>({c:'rgba(255,240,150,.85)',w:1,lc:'#ffe9a0'}),v=>v,labels,3)}
-  if(o.omega&&S.z){const W=dField(G,'omega');drawContours(x,W,'w',[...OMEGA.up,...OMEGA.dn],v=>v<0?{c:'#ffd23c',w:1.5,lc:'#ffd23c'}:{c:'#7fd3ff',w:1.1,d:[5,4],lc:'#a8e2ff'},v=>v,labels,2)}
-  if(o.temp){const T=G.T,[lo,hi]=rangeOf(G,T,'t');drawContours(x,T,'t',stepLevels(lo,hi,5),v=>v===0?{c:'#4da3ff',w:2.2,lc:'#8cc4ff'}:v<0?{c:'rgba(120,180,255,.85)',w:1,d:[6,4],lc:'#a9cfff'}:{c:'rgba(255,140,120,.9)',w:1,d:[6,4],lc:'#ffb1a3'},v=>v+'°',labels,1)}
-  if(o.hgt){const iv=!p?4:p>=700?30:p>=400?60:120,[lo,hi]=rangeOf(G,A,'iso');drawContours(x,A,'iso',stepLevels(lo,hi,iv),()=>({c:'rgba(255,255,255,.82)',w:1.2}),v=>!p?String(Math.round(v)):String(Math.round(v/10)),labels,0)}
+  if(o.isotach){const m=ISOTACH[jetMode(p)],K=dField(G,'kt'),[lo,hi]=rangeOf(G,K,'kt');drawContours(x,K,'kt',stepLevels(lo,hi,m.step,m.from),()=>({c:'rgba(255,240,150,.85)',w:1,lc:'#ffe9a0'}),v=>v,labels,3,P)}
+  if(o.omega&&S.z){const W=dField(G,'omega');drawContours(x,W,'w',[...OMEGA.up,...OMEGA.dn],v=>v<0?{c:'#ffd23c',w:1.5,lc:'#ffd23c'}:{c:'#7fd3ff',w:1.1,d:[5,4],lc:'#a8e2ff'},v=>v,labels,2,P)}
+  if(o.temp){const T=G.T,[lo,hi]=rangeOf(G,T,'t');drawContours(x,T,'t',stepLevels(lo,hi,5),v=>v===0?{c:'#4da3ff',w:2.2,lc:'#8cc4ff'}:v<0?{c:'rgba(120,180,255,.85)',w:1,d:[6,4],lc:'#a9cfff'}:{c:'rgba(255,140,120,.9)',w:1,d:[6,4],lc:'#ffb1a3'},v=>v+'°',labels,1,P)}
+  if(o.hgt){const iv=!p?4:p>=700?30:p>=400?60:120,[lo,hi]=rangeOf(G,A,'iso');drawContours(x,A,'iso',stepLevels(lo,hi,iv),()=>({c:'rgba(255,255,255,.82)',w:1.2}),v=>!p?String(Math.round(v)):String(Math.round(v/10)),labels,0,P)}
   x.font=`600 11px ${FONT}`;x.textAlign='center';x.textBaseline='middle';const placed=[];labels.sort((a,b)=>a[4]-b[4]);
   for(const[l0,l1,t,c]of labels){if(placed.some(q=>Math.abs(q[0]-l0)<48&&Math.abs(q[1]-l1)<18))continue;placed.push([l0,l1]);x.lineWidth=3;x.strokeStyle='rgba(10,14,20,.82)';x.strokeText(t,l0,l1);x.fillStyle=c;x.fillText(t,l0,l1)}
-  if(o.isotach)jetMaxima(x)}
+  if(o.isotach)jetMaxima(x,P)}
 function prodLegend(o){const el=document.getElementById('prodLg'),p=levP(),rows=[];
   const sw=c=>`<span class="sw" style="background:rgba(${c[0]},${c[1]},${c[2]},${Math.min(1,c[3]*1.8)})"></span>`,ln=(c,d)=>`<span class="ln" style="border-top-color:${c};border-top-style:${d?'dashed':'solid'}"></span>`;
   if(o.hgt)rows.push(`${ln('#fff')} ${p?`Heights, ${p>=700?3:p>=400?6:12} dam`:'Isobars, 4 hPa'}`);
@@ -499,10 +561,10 @@ function ovButtons(){const o=ov();for(const b of layerBtns.querySelectorAll('[da
 function drawLines(){
   const{x}=fitCanvas(cL);x.clearRect(0,0,MW,MH);x.lineJoin='round';const o=ov();
   if(G)drawFills(x,o);
-  const sets=[[decoded[2],'rgba(255,255,255,.22)',0.7],[decoded[1],'rgba(255,255,255,.45)',0.9],[decoded[0],'rgba(255,255,255,.7)',1.1]];
+  const BM=basemap(),sets=[[BM[2],'rgba(255,255,255,.22)',0.7],[BM[1],'rgba(255,255,255,.45)',0.9],[BM[0],'rgba(255,255,255,.7)',1.1]];
   for(const[ls,col,w]of sets){x.strokeStyle=col;x.lineWidth=w;x.beginPath();for(const l of ls){l.forEach((p,i)=>{const[a,b]=proj(p[0],p[1]);i?x.lineTo(a,b):x.moveTo(a,b)})}x.stroke()}
   // domain frame
-  const[a0,b0]=proj(DOM.lon0,DOM.lat1),[a1,b1]=proj(DOM.lon1,DOM.lat0);x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([4,4]);x.strokeRect(a0,b0,a1-a0,b1-b0);x.setLineDash([]);
+  const[a0,b0]=proj(DOM.lon0,mLat1()),[a1,b1]=proj(DOM.lon1,mLat0());x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([4,4]);x.strokeRect(a0,b0,a1-a0,b1-b0);x.setLineDash([]);
   if(G)drawProducts(x,o);
   // stations
   x.font=`500 11px ${FONT}`;x.textAlign='left';x.textBaseline='middle';
@@ -531,7 +593,7 @@ layerBtns.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 const ladder=document.getElementById('ladder');
 function buildLadder(){ladder.innerHTML='<p>Level<br>from Skew-T</p>'+[...PL].reverse().map((p,i)=>`<div data-z="${PL.length-i}"${[1000,925,850,700,500,400,300,250,200,150,100].includes(p)?'':' class="minor"'}>${p}h</div>`).join('')+'<div data-z="0">Surface</div>'}
 buildLadder();
-const gotoSel=document.getElementById('goto');gotoSel.innerHTML+=STN.map((s,i)=>`<option value="${i}">${s[0]} · ${s[1]}</option>`).join('');
+const gotoSel=document.getElementById('goto');function fillGoto(){gotoSel.innerHTML='<option value="">Station…</option>'+STN.map((s,i)=>inDom(s[2],s[3])?`<option value="${i}">${s[0]} · ${s[1]}</option>`:'').join('')}fillGoto();
 gotoSel.addEventListener('change',()=>{const s=STN[+gotoSel.value];if(s){setState({lat:s[2],lon:s[3]},'map');const[a,b]=proj(s[3],s[2]);if(a<40||b<40||a>MW-40||b>MH-40){view.clon=s[3];view.cy=mY(s[2]);clampView();mapDirty.all=1;sched()}}gotoSel.value=''});
 // pan / zoom / click
 let drag=null;const pts=new Map();
@@ -792,32 +854,37 @@ legend();chips();
 requestAnimationFrame(loop);
 /* ---------- source picker ---------- */
 const selM=document.getElementById('srcModel'),selR=document.getElementById('srcRun');
+const SYN_OPTS='<option value="synthetic">Synthetic · CONUS</option><option value="synthetic:global">Synthetic · Global</option>';selM.innerHTML=SYN_OPTS;
 const fmtInit=iso=>{const d=new Date(iso);return `${DOW[d.getUTCDay()]} ${pad(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}Z`};
 function fillRuns(){const m=(SRC.cat||[]).find(m=>m.id===SRC.model);selR.innerHTML='';selR.disabled=!m;if(!m)return;
   for(const r of m.runs){const o=document.createElement('option');o.value=r.run;o.textContent=`${fmtInit(r.init)} · ${r.fhrs.length}/${r.planned.length} h`;selR.append(o)}selR.value=SRC.run}
 function applySource(){
   const oldP=S.z?PL[S.z-1]:0;
-  if(SRC.mode==='synthetic'){PL=PL_SYN.slice();STEPS=Array.from({length:121},(_,i)=>i);INIT=Date.UTC(2026,10,27,12);DOM={lon0:LON0,lon1:LON1,lat0:LAT0,lat1:LAT1};
-    document.getElementById('runInfo').textContent='Synthetic model run · init Fri 27 Nov 2026 12Z · 0.5° · 21 levels · F000–F120';
+  REAN=false;
+  if(SRC.mode==='synthetic'){setSyn(SRC.syn||'conus');PL=PL_SYN.slice();STEPS=Array.from({length:121},(_,i)=>i);INIT=Date.UTC(2026,10,27,12);DOM={lon0:LON0,lon1:LON1,lat0:LAT0,lat1:LAT1};
+    document.getElementById('runInfo').textContent=`Synthetic model run${SYNG?' (global)':''} · init Fri 27 Nov 2026 12Z · ${DG}° · 21 levels · F000–F120`;
     document.getElementById('footSrc').textContent='No live model is selected, so the views show the built-in synthetic atmosphere. It is sample data, not a forecast.'}
   else{const m=SRC.cat.find(m=>m.id===SRC.model),r=m.runs.find(r=>r.run===SRC.run);PL=r.levels.slice();STEPS=r.fhrs.slice();INIT=Date.parse(r.init);DOM={lon0:m.bbox[0],lat0:m.bbox[1],lon1:m.bbox[2],lat1:m.bbox[3]};
-    document.getElementById('runInfo').textContent=`${m.name} · init ${fmtInit(r.init)} · ${PL.length} levels · ${fT(0)}–${fT(STEPS.length-1)}${r.fhrs.length<r.planned.length?' (ingesting)':''}`;
-    document.getElementById('footSrc').textContent=`Live ${m.name} from NOAA, ingested by wxserver into Icechunk. CAPE, CIN, LCL, LFC, EL and lifted index are computed with nzthermo.`}
+    REAN=m.kind==='reanalysis';
+    document.getElementById('runInfo').textContent=REAN?`${m.name} reanalysis · ${fmtInit(r.init).replace(/ 00Z$/,'')} · ${PL.length} levels · analyses ${STEPS.map(f=>pad(f)).join(', ')} UTC${r.fhrs.length<r.planned.length?' (ingesting)':''}`
+      :`${m.name} · init ${fmtInit(r.init)} · ${PL.length} levels · ${fT(0)}–${fT(STEPS.length-1)}${r.fhrs.length<r.planned.length?' (ingesting)':''}`;
+    document.getElementById('footSrc').textContent=REAN?`${m.name}: ECMWF reanalysis from Google's analysis-ready ERA5 Zarr, ingested by wxserver into Icechunk. CAPE, CIN, LCL, LFC, EL and lifted index are computed with nzthermo; the sun with torch_spa.`
+      :`Live ${m.name} from NOAA, ingested by wxserver into Icechunk. CAPE, CIN, LCL, LFC, EL and lifted index are computed with nzthermo.`}
   NT=STEPS.length;SRC.points.clear();SRC.grids.clear();G=null;
   for(const b of layerBtns.querySelectorAll('[data-remote]'))b.hidden=SRC.mode==='synthetic';
   if(SRC.mode==='synthetic'&&LAYERS[layer].remote){layer='wind';for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q.dataset.l==='wind')}
   buildLadder();
   S.lat=clamp(S.lat,DOM.lat0+0.5,DOM.lat1-0.5);S.lon=clamp(S.lon,DOM.lon0+0.5,DOM.lon1-0.5);
   S.z=oldP?(PL.indexOf(oldP)+1||(PL.indexOf(500)+1)||1):0;S.t=clamp(S.t,0,NT-1);
-  legend();fitView();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
+  fillGoto();legend();fitView();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
   for(const f of subs)f({lat:1,lon:1,z:1,t:1},'source')}
-selM.addEventListener('change',()=>{if(selM.value==='synthetic'){SRC.mode='synthetic';SRC.model=null}else{SRC.mode='remote';SRC.model=selM.value;SRC.run=SRC.cat.find(m=>m.id===SRC.model).runs[0].run}fillRuns();setStatus('');applySource()});
+selM.addEventListener('change',()=>{if(selM.value.startsWith('synthetic')){SRC.mode='synthetic';SRC.model=null;SRC.syn=selM.value==='synthetic:global'?'global':'conus'}else{SRC.mode='remote';SRC.model=selM.value;SRC.run=SRC.cat.find(m=>m.id===SRC.model).runs[0].run}fillRuns();setStatus('');applySource()});
 selR.addEventListener('change',()=>{SRC.run=selR.value;applySource()});
 async function refreshCatalog(first){
   let cat;try{cat=(await getJSON(API+'/catalog',first?4000:15000)).models.filter(m=>m.runs.length)}catch(e){if(!first)setStatus('Server unreachable');return}
-  if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML='<option value="synthetic">Synthetic demo</option>';setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
+  if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML=SYN_OPTS;setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
   SRC.cat=cat;document.getElementById('srcPick').hidden=false;
-  const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+'<option value="synthetic">Synthetic demo</option>';
+  const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+SYN_OPTS;
   if(first){SRC.mode='remote';SRC.model=cat[0].id;SRC.run=cat[0].runs[0].run;selM.value=SRC.model;fillRuns();setStatus('');applySource();return}
   selM.value=cur;if(SRC.mode==='synthetic')return;
   const m=cat.find(m=>m.id===SRC.model);if(!m){selM.value='synthetic';SRC.mode='synthetic';applySource();return}
@@ -826,6 +893,7 @@ async function refreshCatalog(first){
 if(location.protocol.startsWith('http'))refreshCatalog(true).then(()=>setInterval(()=>refreshCatalog(false),60000));
 window.__wx={S,setState,column,grid,parcel,SRC,applySource};
 /*SCENE3D*/
+/*GLOBE*/
 }
 </script>
 </body>

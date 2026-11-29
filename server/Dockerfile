@@ -13,6 +13,10 @@ ARG NZTHERMO_REF=3435f97683ec826ea1ee625cfc95c98ac38a8381
 RUN pip install --no-cache-dir "Cython==3.0.11" "numpy>=2" setuptools setuptools_scm wheel \
     && pip wheel --no-cache-dir --no-deps --no-build-isolation -w /wheels \
        "git+https://github.com/leaver2000/nzthermo@${NZTHERMO_REF}"
+# torch_spa (solar geometry; optional): built without its declared dependencies (see the script)
+ARG WITH_TORCH=1
+COPY scripts/build_torch_spa.sh /tmp/build_torch_spa.sh
+RUN if [ "$WITH_TORCH" = "1" ]; then sh /tmp/build_torch_spa.sh /wheels; fi
 COPY pyproject.toml /src/pyproject.toml
 COPY wxserver /src/wxserver
 RUN pip wheel --no-cache-dir -w /wheels /src
@@ -23,7 +27,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 wx
 COPY --from=build /wheels /wheels
-RUN pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
+ARG WITH_TORCH=1
+RUN if [ "$WITH_TORCH" = "1" ]; then pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu; fi \
+    && pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
 USER wx
 WORKDIR /home/wx
 ENV PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
