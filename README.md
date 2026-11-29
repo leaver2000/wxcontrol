@@ -1,10 +1,11 @@
 # wxcontrol: Wx Analysis Console
 
-A weather analysis platform with five linked views, on regional forecasts (HRRR, RRFS) or a global reanalysis (ERA5):
+A weather analysis platform with five linked views, on regional forecasts (HRRR, RRFS) or a global reanalysis (ERA5), with MRMS radar mosaics and NOAA ProbSevere storm objects as observations:
 
 - **Map**, in the style of windy.com: color-filled fields (wind, temperature, humidity, clouds, rain/snow, CAPE, composite reflectivity), animated wind particles, and labelled height contours or isobars.
 - **Skew-T log-P**, styled after Air Force operational weather squadron products: temperature, dewpoint, a surface parcel with CAPE/CIN shading, LCL/LFC/EL, wind barbs, a hodograph and stability indices.
 - **Meteogram**: a time–height cross-section (RH, isotherms, wind) above panels for 2 m T/Td, 10 m wind and gust, MSLP, and precipitation with cloud cover.
+- **Observations** on the map and globe: MRMS composite reflectivity, MESH hail size and the 60-minute rotation track as map layers, and NOAA ProbSevere v3 storm objects as an overlay (outlines coloured by the probability of any severe weather, 30-minute motion arrows). They are matched to the shared valid time T (nearest sample within ±20 min, stamped on the map), so the model and the radar can be compared at the same time. Click a storm object for its ProbHail, ProbWind and ProbTor, the main predictors, and its probability history. Without a server the page uses a labelled synthetic stand-in for the first 24 hours.
 - **Globe** (Three.js): the map's field and products for the current level and time, wrapped on a rotatable Earth with day and night from the sun's elevation (computed with [torch_spa](https://github.com/leaver2000/torch_spa) on the server). The globe is also a controller: click the surface for **Y X**, drag the handle on the level stalk standing on the selected point for **Z**, and drag around the time bezel for **T**.
 - **3D scene** (Three.js): a procedural view of the weather at the selected point, time and level. The model column is reduced to categorical weather organised like CIGI 3.3 Weather Control layers (ground fog, up to three cloud layers typed St/Sc/Ns/As/Ac/Cs/Ci/Cc/Cu/Cb, rain/snow/sleet/hail), and the scene is drawn only from those layers: sky and sun from the valid time, puff clouds drifting with the layer wind, precipitation, lightning, and visibility fog. The camera sits at the selected level. A panel shows the flight category, a model-derived METAR-style line and the layer table; **Copy CIGI JSON** exports the layers.
 
@@ -28,14 +29,19 @@ All the views share one cursor in **X Y Z T**:
                                               nzthermo     (zarr v3, versioned)      /api/*     :8080
   ARCO-ERA5 (GCS Zarr)  whole-globe chunks    xarray                                 torch_spa
   gcp-public-data-arco-era5 ─────────────────►
+  noaa-mrms-pds         S3 listing + .gz      MRMS grids, ProbSevere GeoJSON (ring of time slots)
+  (MRMS, ProbSevere) ────────────────────────►
 ```
 
 - **ingest** (`python -m wxserver.ingest loop`) finds the newest HRRR and RRFS cycles. It reads each forecast hour's `.idx` inventory and downloads only the GRIB2 messages it needs, merging adjacent byte ranges. It decodes them with ecCodes on the native 3 km Lambert grid, then uses **nzthermo** to compute gridded SBCAPE, SBCIN, MUCAPE, MLCAPE, LCL pressure and lifted index. Each forecast hour is committed to **Icechunk** as one snapshot, so readers never see a partly written hour. Old runs are pruned, and expired snapshots are garbage-collected.
 - **ERA5** comes from Google's analysis-ready, cloud-optimised ERA5 Zarr (`gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3`, read anonymously). ERA5 is a reanalysis, so each UTC day is stored as one run whose hours are the analysis times (`WX_ERA5_HOURS`, default 00/06/12/18). The grid is flipped to ascending latitude and −180…180 longitude and thinned by `WX_ERA5_STRIDE` (2 = 0.5°). Fields go through the same unit conversions and nzthermo derivation as the GRIB path. ARCO-ERA5 chunks hold a whole globe at all 37 levels for one hour (about 154 MB per pressure variable), so each analysis hour reads roughly 1 GB. ERA5T trails real time by about a week; `latest` uses the last complete day before `valid_time_stop_era5t`. Any day back to 1940 can be ingested with `--run`.
-- **server** (FastAPI) serves four endpoints:
+- **MRMS and ProbSevere** come from `noaa-mrms-pds`. Files are found by listing the bucket (the names carry the second each mosaic finished, so they can't be guessed). The ingest samples the file nearest every `WX_MRMS_EVERY_MIN` (10) minutes for reflectivity, precipitation rate, MESH and rotation track, plus the ProbSevere GeoJSON for the same time. The grids are thinned by `WX_MRMS_STRIDE` (2 = 0.02°) with a block maximum (a mean for precipitation rate), so storm cores survive. Each sample is written to a ring of time slots under `/obs` covering `WX_MRMS_RETAIN_HOURS` (6), one Icechunk snapshot per sample, with the compacted ProbSevere objects stored as JSON beside the grids. MRMS's −999 (no radar coverage) becomes NaN and −99 (no echo) becomes −30 dBZ. `--run YYYYMMDDHH[MM]` backfills the window ending then, for case studies; MRMS on AWS goes back to 2020.
+- **server** (FastAPI) serves these endpoints:
   - `/api/catalog`: models, runs, available hours and levels.
   - `/api/map`: native-grid fields resampled onto a regular lat/lon grid for a bounding box, using a KD-tree on the sphere so any projection works.
   - `/api/point`: every hour of the column at the nearest grid point, plus a full nzthermo parcel analysis (trace, SB/MU/ML CAPE and CIN, LCL, LFC, EL, LI, DCAPE) and the sun's elevation and azimuth.
+  - `/api/obs/map`, `/api/obs/point`: MRMS grids nearest a time (block-aggregated to the requested resolution) and MRMS time series at a point. `/api/catalog` lists the stored sample times under `obs`.
+  - `/api/probsevere`, `/api/probsevere/track`: ProbSevere v3 objects nearest a time, and one object's history across the stored times.
   - `/api/solar`: the subsolar point and sun elevation/azimuth on a global grid for any time. It uses **torch_spa** (the NOAA solar-position algorithm in PyTorch) when installed, which the Docker image does with CPU-only torch, and a NumPy implementation of the same equations otherwise (`/api/health` reports which). The globe's day and night and the 3D scene's sun come from here.
 - **db** is SeaweedFS running as a single-node S3 gateway. MinIO's community edition stopped publishing images in October 2025. Icechunk needs an S3 server that supports conditional writes (`If-Match`/`If-None-Match`), which SeaweedFS does.
 - **client** is the single-page console behind nginx, which also proxies `/api`. On load the page looks for `/api/catalog`. If the API responds, it switches to live data and shows a model and run picker. If not (when opened as a plain file or published as a static page, for example), it falls back to its built-in synthetic atmosphere.
@@ -69,6 +75,7 @@ One-off ingest, for a specific cycle or hours:
 docker compose run --rm ingest python -m wxserver.ingest once --model hrrr --fhr 0-6
 docker compose run --rm ingest python -m wxserver.ingest once --model rrfs --run 2026112712
 docker compose run --rm ingest python -m wxserver.ingest once --model era5 --run 2021082900   # any ERA5 day
+docker compose run --rm ingest python -m wxserver.ingest once --model mrms --run 2024052022   # MRMS + ProbSevere for the 6 h ending then
 ```
 
 ## Develop without network access
@@ -79,7 +86,7 @@ pip install "Cython==3.0.11" numpy setuptools setuptools_scm wheel
 pip install --no-build-isolation "git+https://github.com/leaver2000/nzthermo@3435f97683ec826ea1ee625cfc95c98ac38a8381"
 pip install -e ".[test]" boto3
 pytest -q                      # fake NOAA bucket -> ingest -> Icechunk -> API, plus Icechunk over S3 (moto)
-python -m tests.devstack       # fake HRRR + fake ERA5 through the same pipeline, then serves API + client on http://127.0.0.1:8000
+python -m tests.devstack       # fake HRRR, ERA5 and MRMS/ProbSevere through the same pipeline, then serves API + client on http://127.0.0.1:8000
 ```
 
 `tests/fakenoaa.py` writes real GRIB2 files (Lambert conformal, encoded with ecCodes) with wgrib2-style `.idx` sidecars and serves them over HTTP with Range support. The pipeline under test is the one that runs against NOAA.

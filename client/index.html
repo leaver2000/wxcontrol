@@ -63,6 +63,16 @@ button,select{font:inherit;color:inherit}
 .legend canvas{position:static;display:block;width:100%;height:10px;border-radius:3px}
 .legend .tk{position:relative;height:16px;font-size:12px;color:#b8c6d0;font-variant-numeric:tabular-nums}
 .legend .tk span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.obstag{left:50%;bottom:64px;transform:translateX(-50%);padding:4px 10px;font-size:12px;white-space:nowrap}
+.layers .lh.lobs{margin-top:8px}
+.pscard{left:12px;top:64px;width:min(300px,calc(100% - 24px));max-height:calc(100% - 230px);overflow:auto;padding:10px 12px;font-size:13px;z-index:5}
+.pscard:focus-visible{outline:2px solid var(--acc)}
+.pscard .psh{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}.pscard .psh b{font-size:13px;line-height:1.3}
+.pscard .psx{border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+.psbar{display:grid;grid-template-columns:78px 1fr 36px;align-items:center;gap:6px;margin:3px 0}.psbar i{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.psbar b{display:block;height:100%}.psbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.psfacts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0}.psfacts dt{font-size:11px;opacity:.7}.psfacts dd{margin:0;font-variant-numeric:tabular-nums}
+.pscard details{margin:4px 0}.pscard pre{white-space:pre-wrap;font-size:11px;margin:4px 0}.pssub{font-weight:600;margin-top:6px}.pslow,.psnote{opacity:.7;font-size:12px;margin:4px 0}
+.pskey{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.85}.pskey span[style]::before{content:"";display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;background:var(--c)}
 .when{left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;font-size:14px;white-space:nowrap;text-align:center}
 .when b{color:#fff;font-weight:600}.when small{display:block;font-size:12px;color:#9fb0bc}
 .pin{position:absolute;z-index:2;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,46,126,.25);box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
@@ -143,6 +153,8 @@ footer code{font-size:12px}
   <div class="ov ladder glass" id="ladder" aria-label="Level shown (set from Skew-T or meteogram)"></div>
   <div class="ov legend glass"><div class="lt"><span id="lgName"></span><span id="lgUnit"></span></div><canvas id="lgBar" width="300" height="10"></canvas><div class="tk" id="lgTicks"></div><div class="prodlg" id="prodLg"></div></div>
   <div class="ov when glass" id="when"></div>
+  <div class="ov obstag glass" id="obsTag" hidden aria-live="polite"></div>
+  <div class="ov pscard glass" id="psCard" hidden tabindex="-1" role="dialog" aria-label="ProbSevere storm object"></div>
 </section>
 
 <section class="globe">
@@ -426,7 +438,11 @@ const LAYERS={
   clouds:{name:'Clouds',unit:'%',f:'CF',stops:[[0,[38,52,70]],[0.2,[70,84,104]],[0.5,[132,142,156]],[0.8,[196,201,208]],[1,[240,242,245]]],ticks:[0,0.25,0.5,0.75,1],tl:v=>Math.round(v*100)},
   precip:{name:'Rain, snow',unit:'mm/h',f:'PR',stops:[[0,[42,52,72]],[0.15,[58,96,150]],[0.6,[60,150,170]],[1.5,[70,180,110]],[3,[230,220,60]],[5,[235,140,40]],[8,[205,40,60]],[12,[160,40,170]]],ticks:[0,1.5,3,5,8,12],tl:v=>v},
   cape:{name:'CAPE',unit:'J/kg',f:'CAPE',remote:1,stops:[[0,[38,52,70]],[100,[55,85,130]],[500,[60,150,130]],[1000,[200,200,70]],[2000,[235,140,40]],[3000,[210,50,60]],[4500,[170,40,170]]],ticks:[0,1000,2000,3000,4500],tl:v=>v},
-  refc:{name:'Radar',unit:'dBZ',f:'REFC',remote:1,nanLow:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v}
+  refc:{name:'Radar',unit:'dBZ',f:'REFC',remote:1,nanLow:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v},
+  // observed (MRMS), matched to the valid time; fields come from obsGrid() instead of the model grid
+  mrms:{name:'Radar (MRMS)',unit:'dBZ',f:'OR',obs:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v},
+  mesh:{name:'Hail size (MESH)',unit:'mm',f:'OM',obs:1,stops:[[0,[30,40,55]],[4,[60,110,170]],[13,[70,190,120]],[25,[240,220,40]],[38,[240,130,30]],[50,[210,30,40]],[75,[200,60,200]]],ticks:[0,13,25,38,50,75],tl:v=>v},
+  rot:{name:'Rotation track',unit:'×10⁻³ s⁻¹',f:'OZ',obs:1,stops:[[0,[30,40,55]],[3,[60,80,115]],[5,[120,170,200]],[7,[240,220,40]],[10,[240,130,30]],[13,[210,30,40]],[16,[200,60,200]]],ticks:[0,4,8,12,16],tl:v=>v}
 };
 for(const k in LAYERS){const L=LAYERS[k],lo=L.stops[0][0],hi=L.stops[L.stops.length-1][0],lut=new Uint8ClampedArray(256*3);
   for(let i=0;i<256;i++){const v=lo+(hi-lo)*i/255;let s=1;while(s<L.stops.length-1&&L.stops[s][0]<v)s++;const[a,ca]=L.stops[s-1],[b,cb]=L.stops[s],f=clamp((v-a)/(b-a||1),0,1);for(let q=0;q<3;q++)lut[i*3+q]=ca[q]+(cb[q]-ca[q])*f}
@@ -468,7 +484,8 @@ function rasterField(Gd,ox,w,h,lonOf,latOf,bgA=255){
 function drawField(){
   const sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc);
   const off=drawField.off||(drawField.off=document.createElement('canvas'));off.width=w;off.height=h;const ox=off.getContext('2d');
-  ox.putImageData(rasterField(G,ox,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k)),0,0);
+  const Gf=fieldGridFor(G,S.t);
+  if(Gf)ox.putImageData(rasterField(Gf,ox,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k)),0,0);else{ox.fillStyle='rgb(11,15,20)';ox.fillRect(0,0,w,h)}
   const{x}=fitCanvas(cF);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(off,0,0,w*sc,h*sc);
 }
 /* ================= standard level products =================
@@ -510,7 +527,7 @@ function drawContours(x,A,key,levels,style,fmt,labels,pri,P=MAPP){
   const g=G.g,pg=(i,j)=>P.proj(g.lon0+i*g.dlon,g.lat0+j*g.dlat),every=Math.max(46,Math.round(g.nx/3)),MW=P.W,MH=P.H;
   for(const lv of levels){const seg=segsOf(G,A,key,lv);if(!seg.length)continue;const st=style(lv);x.strokeStyle=st.c;x.lineWidth=st.w;x.setLineDash(st.d||[]);x.beginPath();
     for(let q=0;q<seg.length;q+=2){const a=pg(seg[q][0],seg[q][1]),b=pg(seg[q+1][0],seg[q+1][1]);if(Math.abs(a[0]-b[0])>MW/2)continue;x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}x.stroke();
-    if(fmt)for(let q=0;q<seg.length;q+=every){const a=pg((seg[q][0]+seg[q+1][0])/2,(seg[q][1]+seg[q+1][1])/2);if(a[0]>30&&a[1]>30&&a[0]<MW-90&&a[1]<MH-30)labels.push([a[0],a[1],fmt(lv),st.lc||'#fff',pri])}}
+    if(fmt)for(let q=0;q+1<seg.length;q+=2*Math.ceil(every/2)){const a=pg((seg[q][0]+seg[q+1][0])/2,(seg[q][1]+seg[q+1][1])/2);if(a[0]>30&&a[1]>30&&a[0]<MW-90&&a[1]<MH-30)labels.push([a[0],a[1],fmt(lv),st.lc||'#fff',pri])}}
   x.setLineDash([])}
 function stepLevels(lo,hi,iv,from){const out=[];if(!(hi>=lo))return out;for(let v=Math.ceil(Math.max(lo,from??-Infinity)/iv)*iv;v<=hi;v+=iv)out.push(+v.toFixed(6));return out}
 function drawFills(x,o){
@@ -566,6 +583,7 @@ function drawLines(){
   // domain frame
   const[a0,b0]=proj(DOM.lon0,mLat1()),[a1,b1]=proj(DOM.lon1,mLat0());x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([4,4]);x.strokeRect(a0,b0,a1-a0,b1-b0);x.setLineDash([]);
   if(G)drawProducts(x,o);
+  if(OBS.on)drawProbSevere(x);
   // stations
   x.font=`500 11px ${FONT}`;x.textAlign='left';x.textBaseline='middle';
   for(const s of STN){const[a,b]=proj(s[3],s[2]);if(a<0||b<0||a>MW||b>MH)continue;x.fillStyle='#fff';x.beginPath();x.arc(a,b,2.4,0,7);x.fill();if(view.k>9){x.lineWidth=3;x.strokeStyle='rgba(10,14,20,.7)';x.strokeText(s[0],a+5,b);x.fillText(s[0],a+5,b)}}
@@ -585,10 +603,12 @@ function legend(){const L=LAYERS[layer],cv=document.getElementById('lgBar'),x=cv
   document.getElementById('lgName').textContent=L.name+(layer==='precip'||layer==='refc'?' (surface)':layer==='cape'?' (surface-based)':layer==='clouds'&&!S.z?' (total)':'');document.getElementById('lgUnit').textContent=L.unit;
   const tk=document.getElementById('lgTicks');tk.replaceChildren(...L.ticks.map(v=>{const s=document.createElement('span');s.style.left=clamp((v-L.lo)/(L.hi-L.lo)*100,3,96)+'%';s.textContent=L.tl(v);return s}))}
 const layerBtns=document.getElementById('layers');
-layerBtns.innerHTML='<div class="lcol"><div class="lh">Layer</div>'+Object.entries(LAYERS).map(([k,L])=>`<button data-l="${k}" aria-pressed="${k===layer}"${L.remote?' data-remote hidden':''}>${L.name}</button>`).join('')+
-  '</div><div class="lcol"><div class="lh">Overlays</div><button class="tog" data-o="auto" aria-pressed="true" title="Standard analysis products for the selected level">Standard</button>'+OVL.map(([k,n])=>`<button class="tog ovx" data-o="${k}">${n}</button>`).join('')+`<button class="tog" data-t="part" aria-pressed="${showPart}">Particles</button></div>`;
+const lbtn=([k,L])=>`<button data-l="${k}" aria-pressed="${k===layer}"${L.remote?' data-remote hidden':''}${L.obs?' data-obs':''}>${L.name}</button>`;
+layerBtns.innerHTML='<div class="lcol"><div class="lh">Layer</div>'+Object.entries(LAYERS).filter(([,L])=>!L.obs).map(lbtn).join('')+'<div class="lh lobs" data-obs>Observed</div>'+Object.entries(LAYERS).filter(([,L])=>L.obs).map(lbtn).join('')+
+  '</div><div class="lcol"><div class="lh">Overlays</div><button class="tog" data-o="auto" aria-pressed="true" title="Standard analysis products for the selected level">Standard</button>'+OVL.map(([k,n])=>`<button class="tog ovx" data-o="${k}">${n}</button>`).join('')+`<button class="tog" data-t="ps" data-obs aria-pressed="true" title="NOAA ProbSevere v3 storm objects at the valid time">ProbSevere</button><button class="tog" data-t="part" aria-pressed="${showPart}">Particles</button></div>`;
 layerBtns.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.l){layer=b.dataset.l;for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q===b);mapDirty.field=1;if(SRC.mode!=='synthetic')mapDirty.grid=1;legend()}
   else if(b.dataset.o){const k=b.dataset.o;if(k==='auto'){ovAuto=!ovAuto;if(!ovAuto)ovMan={...stdProducts(levP())}}else{if(ovAuto){ovMan={...stdProducts(levP())};ovAuto=false}ovMan[k]=!ovMan[k]}mapDirty.field=1;if(SRC.mode!=='synthetic')mapDirty.grid=1}
+  else if(b.dataset.t==='ps'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);OBS.on=on;if(!on)psClose();if(window.__wxGlobe)window.__wxGlobe.GL.texKey=''}
   else{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);showPart=on;if(!on)fitCanvas(cP).x.clearRect(0,0,MW,MH)}mapDirty.lines=1;sched()});
 const ladder=document.getElementById('ladder');
 function buildLadder(){ladder.innerHTML='<p>Level<br>from Skew-T</p>'+[...PL].reverse().map((p,i)=>`<div data-z="${PL.length-i}"${[1000,925,850,700,500,400,300,250,200,150,100].includes(p)?'':' class="minor"'}>${p}h</div>`).join('')+'<div data-z="0">Surface</div>'}
@@ -604,6 +624,7 @@ mapEl.addEventListener('pointermove',e=>{if(!drag||!pts.has(e.pointerId))return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;mapEl.classList.add('drag');
   view.clon=drag.clon-dx/view.k;view.cy=drag.cy+dy/view.k;clampView();mapDirty.all=1;sched()});
 mapEl.addEventListener('pointerup',e=>{if(!drag)return;pts.delete(e.pointerId);mapEl.classList.remove('drag');
+  if(!drag.moved&&!e.target.closest('.ov')&&OBS.on){const r=mapEl.getBoundingClientRect(),f=psHit(e.clientX-r.left,e.clientY-r.top);if(f){setState({lat:+f.lat.toFixed(2),lon:+f.lon.toFixed(2)},'map');psOpen(f);if(!pts.delete(e.pointerId)||!pts.size)drag=null;mapEl.classList.remove('drag');return}}
   if(!drag.moved&&!e.target.closest('.ov')){const r=mapEl.getBoundingClientRect(),[lon,lat]=unproj(e.clientX-r.left,e.clientY-r.top);if(lon>DOM.lon0&&lon<DOM.lon1&&lat>DOM.lat0&&lat<DOM.lat1){const st=STN.find(s=>{const[a,b]=proj(s[3],s[2]);return Math.hypot(a-(e.clientX-r.left),b-(e.clientY-r.top))<8});setState(st?{lat:st[2],lon:st[3]}:{lat:+lat.toFixed(2),lon:+lon.toFixed(2)},'map')}}
   if(!pts.size)drag=null});
 mapEl.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);drag=null;mapEl.classList.remove('drag')});
@@ -628,7 +649,9 @@ function renderMap(){if(!MW||!MH)return;if(mapDirty.all||mapDirty.grid){const ng
   if(G&&(mapDirty.all||mapDirty.grid||mapDirty.field))drawField();
   if(G&&(mapDirty.all||mapDirty.grid||mapDirty.lines))drawLines();
   if(mapDirty.all)resetParts();
-  placePin();ladderUpd();whenUpd();for(const k in mapDirty)delete mapDirty[k]}
+  placePin();ladderUpd();whenUpd();obsTagUpd();for(const k in mapDirty)delete mapDirty[k]}
+function obsButtons(){const ok=typeof obsAvail==='function'&&obsAvail();for(const b of layerBtns.querySelectorAll('[data-obs]'))b.hidden=!ok;if(!ok&&LAYERS[layer].obs){layer='wind';for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q.dataset.l==='wind');legend()}}
+function obsTagUpd(){const el=document.getElementById('obsTag');if(typeof obsStatus!=='function')return;const show=LAYERS[layer].obs||(OBS.on&&obsAvail()&&inMRMS());const t=show?obsStatus(S.t):'';el.hidden=!t;if(el.textContent!==t)el.textContent=t}
 
 /* ================= SKEW-T ================= */
 const skFig=document.getElementById('skewFig'),cSk=document.getElementById('cSkew'),cSkO=document.getElementById('cSkewO');
@@ -872,16 +895,17 @@ function applySource(){
       :`Live ${m.name} from NOAA, ingested by wxserver into Icechunk. CAPE, CIN, LCL, LFC, EL and lifted index are computed with nzthermo.`}
   NT=STEPS.length;SRC.points.clear();SRC.grids.clear();G=null;
   for(const b of layerBtns.querySelectorAll('[data-remote]'))b.hidden=SRC.mode==='synthetic';
+  obsButtons();
   if(SRC.mode==='synthetic'&&LAYERS[layer].remote){layer='wind';for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q.dataset.l==='wind')}
   buildLadder();
   S.lat=clamp(S.lat,DOM.lat0+0.5,DOM.lat1-0.5);S.lon=clamp(S.lon,DOM.lon0+0.5,DOM.lon1-0.5);
   S.z=oldP?(PL.indexOf(oldP)+1||(PL.indexOf(500)+1)||1):0;S.t=clamp(S.t,0,NT-1);
-  fillGoto();legend();fitView();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
+  fillGoto();legend();fitView();if(typeof obsReset==='function')obsReset();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
   for(const f of subs)f({lat:1,lon:1,z:1,t:1},'source')}
 selM.addEventListener('change',()=>{if(selM.value.startsWith('synthetic')){SRC.mode='synthetic';SRC.model=null;SRC.syn=selM.value==='synthetic:global'?'global':'conus'}else{SRC.mode='remote';SRC.model=selM.value;SRC.run=SRC.cat.find(m=>m.id===SRC.model).runs[0].run}fillRuns();setStatus('');applySource()});
 selR.addEventListener('change',()=>{SRC.run=selR.value;applySource()});
 async function refreshCatalog(first){
-  let cat;try{cat=(await getJSON(API+'/catalog',first?4000:15000)).models.filter(m=>m.runs.length)}catch(e){if(!first)setStatus('Server unreachable');return}
+  let cat;try{const js=await getJSON(API+'/catalog',first?4000:15000);cat=js.models.filter(m=>m.runs.length);const o=js.obs||null;if(JSON.stringify(o&&o.times)!==JSON.stringify(SRC.obs&&SRC.obs.times)){SRC.obs=o;if(typeof obsReset==='function'){OBS.grids.clear();OBS.ps.clear();OBS.tracks.clear();obsButtons()}mapDirty.all=1;sched()}}catch(e){if(!first)setStatus('Server unreachable');return}
   if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML=SYN_OPTS;setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
   SRC.cat=cat;document.getElementById('srcPick').hidden=false;
   const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+SYN_OPTS;
@@ -892,6 +916,125 @@ async function refreshCatalog(first){
   fillRuns();if(r.fhrs.length!==STEPS.length){const t=S.t;STEPS=r.fhrs.slice();NT=STEPS.length;SRC.points.clear();document.getElementById('runInfo').textContent=`${m.name} · init ${fmtInit(r.init)} · ${PL.length} levels · ${fT(0)}–${fT(NT-1)}${r.fhrs.length<r.planned.length?' (ingesting)':''}`;S.t=clamp(t,0,NT-1);mt.base=mt.over=sk.over=1;mapDirty.grid=1;chips();sched()}}
 if(location.protocol.startsWith('http'))refreshCatalog(true).then(()=>setInterval(()=>refreshCatalog(false),60000));
 window.__wx={S,setState,column,grid,parcel,SRC,applySource};
+/* ================= OBSERVATIONS: MRMS mosaics + NOAA ProbSevere v3 =================
+   Matched to the shared valid time (nearest sample within ±OBS_TOL minutes).
+   Live: /api/obs/map, /api/probsevere, /api/probsevere/track (server samples noaa-mrms-pds).
+   Offline: a synthetic stand-in (drifting convective cells over CONUS, fed by the synthetic model's rain),
+   labelled as synthetic everywhere it shows. */
+const OBS_TOL=20,MRMS_BOX={lon0:-130,lon1:-60,lat0:20,lat1:55},SYN_OBS_HOURS=24; // synthetic "observations" exist for the first 24 h
+const OBS={grids:new Map(),ps:new Map(),pending:new Set(),tracks:new Map(),sel:null,on:true};
+const obsLive=()=>SRC.mode!=='synthetic'&&SRC.obs&&SRC.obs.times&&SRC.obs.times.length;
+const obsAvail=()=>SRC.mode==='synthetic'||!!obsLive();
+const obsKey=t=>`${SRC.mode}|${SYNG}|${vt(t).getTime()}`;
+const psColor=p=>p>=70?'#ff3cd2':p>=50?'#ff3b30':p>=30?'#ff9f0a':p>=10?'#ffd60a':'#9fb3c8';
+
+/* ---------- synthetic MRMS + ProbSevere ---------- */
+const SYN_CELL=1.6,SYN_MOTION=[0.26,0.07]; // seed spacing (deg); cell drift (deg/h east, north)
+function hash2(i,j,k=0){let n=Math.imul(i,73856093)^Math.imul(j,19349663)^Math.imul(k,83492791);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296}
+function synSeeds(t){ // cells alive at hour t, from a jittered lattice that drifts with SYN_MOTION
+  const out=[],G0=grid(0,t);if(!G0)return out;const dx=SYN_MOTION[0]*t,dy=SYN_MOTION[1]*t;
+  for(let i=Math.floor((MRMS_BOX.lon0-dx)/SYN_CELL)-1;i<=Math.ceil((MRMS_BOX.lon1-dx)/SYN_CELL)+1;i++)for(let j=Math.floor((MRMS_BOX.lat0-dy)/SYN_CELL)-1;j<=Math.ceil((MRMS_BOX.lat1-dy)/SYN_CELL)+1;j++){
+    const h=hash2(i,j),off=hash2(i,j,1)*18,life=3+hash2(i,j,2)*6,cyc=Math.floor((t-off)/18),birth=off+cyc*18;if(t>birth+life||h<0.35)continue; // one life per 18 h cycle
+    const lon=i*SYN_CELL+(hash2(i,j,3)-.5)*SYN_CELL*.8+dx,lat=j*SYN_CELL+(hash2(i,j,4)-.5)*SYN_CELL*.8+dy;
+    if(lon<MRMS_BOX.lon0||lon>MRMS_BOX.lon1||lat<MRMS_BOX.lat0||lat>MRMS_BOX.lat1)continue;
+    const rain=sampleG(G0,G0.PR,lon,lat);if(!(rain>0.25))continue; // storms only where the model rains
+    const ph=Math.sin(Math.PI*(t-birth)/life),dbz=(38+26*h)*Math.min(1,0.55+rain/4)*(0.75+0.25*ph);
+    out.push({id:`S${(i+500)*1000+(j+500)}-${cyc}`,lon,lat,dbz,r:0.22+0.22*hash2(i,j,5),rot:h>0.86?0.004+0.012*ph*(h-0.86)/0.14:0,seed:[i,j]})}
+  return out}
+function synObsGrid(t){
+  const g={lon0:MRMS_BOX.lon0+0.05,lat0:MRMS_BOX.lat0+0.05,dlon:0.1,dlat:0.1,nx:700,ny:350},N=g.nx*g.ny,OR=new Float32Array(N).fill(-30),OM=new Float32Array(N),OZ=new Float32Array(N),G0=grid(0,t);
+  if(G0)for(let j=0;j<g.ny;j++){const lat=g.lat0+j*g.dlat;for(let i=0;i<g.nx;i++){const lon=g.lon0+i*g.dlon;
+    const pr=sampleG(G0,G0.PR,lon-0.35,lat-0.15); // stratiform rain, displaced from the model's like a real phase error
+    if(pr>0.05){const q=fbm((lon-SYN_MOTION[0]*t)*1.9,(lat-SYN_MOTION[1]*t)*1.9,77,4),n=0.2+1.9*q*q;OR[j*g.nx+i]=10*Math.log10(300*Math.pow(pr*n,1.4))}}}
+  for(const c of synSeeds(t)){const rx=c.r/Math.cos(c.lat*D2R),i0=Math.max(0,Math.floor((c.lon-2.2*rx-g.lon0)/g.dlon)),i1=Math.min(g.nx-1,Math.ceil((c.lon+2.2*rx-g.lon0)/g.dlon)),j0=Math.max(0,Math.floor((c.lat-2.2*c.r-g.lat0)/g.dlat)),j1=Math.min(g.ny-1,Math.ceil((c.lat+2.2*c.r-g.lat0)/g.dlat));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d2=((g.lon0+i*g.dlon-c.lon)/rx)**2+((g.lat0+j*g.dlat-c.lat)/c.r)**2,v=c.dbz-12*d2,o=j*g.nx+i;
+      if(v>OR[o])OR[o]=v;if(v>50)OM[o]=Math.max(OM[o],(v-50)*4);if(c.rot)OZ[o]=Math.max(OZ[o],1000*c.rot*Math.exp(-d2*5))}}
+  return{g,OR,OM,OZ,BG:new Float32Array(N),U:OR,valid:vt(t),synthetic:true}}
+function synPolygon(c){const pts=[],n=14;for(let k=0;k<=n;k++){const a=k/n*2*Math.PI,r=c.r*1.35*(0.8+0.4*hash2(c.seed[0],c.seed[1],10+k%n));pts.push([+(c.lon+r*Math.cos(a)/Math.cos(c.lat*D2R)).toFixed(3),+(c.lat+r*Math.sin(a)).toFixed(3)])}return pts}
+function synPS(t){const G7=grid(PL.indexOf(700)+1||0,t);
+  return{valid:vt(t).toISOString(),synthetic:true,features:synSeeds(t).filter(c=>c.dbz>=40).map(c=>{
+    const mesh=Math.max(0,(c.dbz-50)*4),u=G7?sampleG(G7,G7.U,c.lon,c.lat):10,v=G7?sampleG(G7,G7.V,c.lon,c.lat):3;
+    const ps=Math.round(clamp(4+(c.dbz-44)*4.2+mesh*1.2,1,99)),hail=Math.round(clamp((mesh-8)*3.4,0,99)),wind=Math.round(clamp((c.dbz-47)*3+Math.hypot(u,v)*0.8,0,99)),tor=Math.round(clamp(c.rot*5200-6,0,90));
+    return{id:c.id,poly:synPolygon(c),ps,hail,wind,tor,u:u*0.8,v:v*0.8,lat:+c.lat.toFixed(3),lon:+c.lon.toFixed(3),compref:+c.dbz.toFixed(1),mesh_in:+(mesh/25.4).toFixed(2),maxllaz:+c.rot.toFixed(4),
+      lines:[`ProbSevere: ${ps}% | Hail: ${hail}% | Wind: ${wind}% | Tor: ${tor}%`,`MaxComp: ${c.dbz.toFixed(0)} dBZ | MESH: ${(mesh/25.4).toFixed(2)} in.`]}})}}
+
+/* ---------- access (cached; remote fetches redraw when they land) ---------- */
+function obsSampleTime(t){if(!obsLive())return null;const want=vt(t).getTime();let best=null;for(const s of SRC.obs.times){const d=Math.abs(Date.parse(s)-want);if(d<=OBS_TOL*6e4&&(!best||d<best.d))best={s,d}}return best&&best.s}
+function obsGrid(t){if(!obsAvail())return null;const k=obsKey(t);if(OBS.grids.has(k))return OBS.grids.get(k);
+  if(SRC.mode==='synthetic'){if(STEPS[t]>SYN_OBS_HOURS||!inMRMS())return null;const G=synObsGrid(t);OBS.grids.set(k,G);if(OBS.grids.size>12)OBS.grids.delete(OBS.grids.keys().next().value);return G}
+  const ts=obsSampleTime(t);if(!ts){OBS.grids.set(k,null);return null}
+  if(!OBS.pending.has('g'+k)){OBS.pending.add('g'+k);const b=SRC.obs.bbox,lon0=Math.max(b[0],DOM.lon0),lon1=Math.min(b[2],DOM.lon1),lat0=Math.max(b[1],DOM.lat0),lat1=Math.min(b[3],DOM.lat1),res=Math.max(SRC.obs.res,(lon1-lon0)/800);
+    getJSON(`${API}/obs/map?time=${enc(ts)}&products=refl,mesh,rot&tol=${OBS_TOL}&lon0=${lon0}&lon1=${lon1}&lat0=${lat0}&lat1=${lat1}&res=${res.toFixed(4)}`,20000)
+      .then(js=>{const g={lon0:js.lon0,lat0:js.lat0,dlon:js.dlon,dlat:js.dlat,nx:js.nx,ny:js.ny},get=b=>js.bands[b]?b64f32(js.bands[b]):new Float32Array(js.nx*js.ny).fill(NaN),OZ=get('rot');for(let q=0;q<OZ.length;q++)OZ[q]*=1000;
+        OBS.grids.set(k,{g,OR:get('refl'),OM:get('mesh'),OZ,BG:new Float32Array(js.nx*js.ny),U:get('refl'),valid:new Date(js.valid)})})
+      .catch(e=>{OBS.grids.set(k,null);setStatus('MRMS: '+(e.message||e))})
+      .finally(()=>{OBS.pending.delete('g'+k);if(OBS.grids.size>12)OBS.grids.delete(OBS.grids.keys().next().value);obsRedraw()})}
+  return undefined} // loading
+function psAt(t){if(!obsAvail()||!OBS.on)return null;const k=obsKey(t);if(OBS.ps.has(k))return OBS.ps.get(k);
+  if(SRC.mode==='synthetic'){const d=STEPS[t]<=SYN_OBS_HOURS&&inMRMS()?synPS(t):null;OBS.ps.set(k,d);return d}
+  const ts=obsSampleTime(t),i=ts?SRC.obs.times.indexOf(ts):-1;if(!ts||SRC.obs.probsevere[i]<0){OBS.ps.set(k,null);return null}
+  if(!OBS.pending.has('p'+k)){OBS.pending.add('p'+k);getJSON(`${API}/probsevere?time=${enc(ts)}&tol=${OBS_TOL}`).then(js=>OBS.ps.set(k,js)).catch(()=>OBS.ps.set(k,null)).finally(()=>{OBS.pending.delete('p'+k);obsRedraw()})}
+  return undefined}
+const inMRMS=()=>DOM.lon1>MRMS_BOX.lon0&&DOM.lon0<MRMS_BOX.lon1&&DOM.lat1>MRMS_BOX.lat0&&DOM.lat0<MRMS_BOX.lat1;
+function obsRedraw(){mapDirty.field=1;mapDirty.lines=1;sched();if(window.__wxGlobe)window.__wxGlobe.GL.texKey='';for(const f of dataSubs)f('obs');if(OBS.sel)psCardUpdate()}
+function obsReset(){OBS.grids.clear();OBS.ps.clear();OBS.tracks.clear();psClose()}
+
+/* the map/globe field grid: the observation grid for observed layers, else the model grid */
+function fieldGridFor(Gd,t){return LAYERS[layer].obs?obsGrid(t):Gd}
+function obsStatus(t){if(!LAYERS[layer].obs&&!OBS.on)return'';if(!obsAvail())return'No observation feed on this server';
+  const G=LAYERS[layer].obs?obsGrid(t):null,ps=psAt(t);if(G===undefined||ps===undefined)return'Loading MRMS…';
+  const v=(G&&G.valid)||(ps&&ps.valid&&new Date(ps.valid));if(!v)return SRC.mode==='synthetic'&&STEPS[t]>SYN_OBS_HOURS?'No observations yet for this time (synthetic: first 24 h only)':`No MRMS within ${OBS_TOL} min of this time`;
+  const dm=Math.round((v-vt(t))/6e4),src=SRC.mode==='synthetic'?'Synthetic MRMS':'MRMS';
+  return`${src} ${pad(v.getUTCHours())}:${pad(v.getUTCMinutes())}Z${dm?` (${dm>0?'+':'−'}${Math.abs(dm)} min)`:''}${ps&&ps.features?` · ProbSevere: ${ps.features.length} objects`:''}`}
+
+/* ---------- ProbSevere drawing (map and globe texture) ---------- */
+function drawProbSevere(x,P=MAPP){const d=psAt(S.t);if(!d||!d.features)return;const zoomed=P===MAPP&&view.k>MW/30;
+  x.save();x.lineJoin='round';x.font=`600 11px ${FONT}`;x.textAlign='center';x.textBaseline='bottom';
+  for(const f of d.features){const pts=f.poly.map(([lo,la])=>P.proj(lo,la));if(pts.some((p,i)=>i&&Math.abs(p[0]-pts[i-1][0])>P.W/2))continue;
+    const sel=OBS.sel&&OBS.sel.id===f.id,col=psColor(f.ps||0);
+    x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();
+    if(sel){x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=5;x.stroke()}x.strokeStyle=col;x.lineWidth=sel?2.6:1.8;x.stroke();
+    if(f.u!=null&&f.lat!=null){const[c0,c1]=P.proj(f.lon,f.lat),[e0,e1]=P.proj(f.lon+f.u*1800/(111200*Math.cos(f.lat*D2R)),f.lat+f.v*1800/111200);
+      if(Math.hypot(e0-c0,e1-c1)>4){x.strokeStyle=col;x.lineWidth=1.4;x.beginPath();x.moveTo(c0,c1);x.lineTo(e0,e1);x.stroke();const a=Math.atan2(e1-c1,e0-c0);x.beginPath();x.moveTo(e0,e1);x.lineTo(e0-6*Math.cos(a-.45),e1-6*Math.sin(a-.45));x.lineTo(e0-6*Math.cos(a+.45),e1-6*Math.sin(a+.45));x.closePath();x.fillStyle=col;x.fill()}}
+    const top=pts.reduce((m,p)=>p[1]<m[1]?p:m,pts[0]),lab=zoomed?`${Math.round(f.ps)}%  H${Math.round(f.hail||0)} W${Math.round(f.wind||0)} T${Math.round(f.tor||0)}`:`${Math.round(f.ps)}`;
+    x.lineWidth=3;x.strokeStyle='rgba(10,14,20,.85)';x.strokeText(lab,top[0],top[1]-3);x.fillStyle=col;x.fillText(lab,top[0],top[1]-3)}
+  x.restore()}
+function psHit(px,py){const d=psAt(S.t);if(!d||!d.features)return null;let hit=null;
+  for(const f of d.features){const pts=f.poly.map(([lo,la])=>proj(lo,la));let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const[xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)inside=!inside}
+    if(inside&&(!hit||(f.ps||0)>(hit.ps||0)))hit=f}return hit}
+
+/* ---------- object card: probabilities, predictors, history ---------- */
+const psCard=document.getElementById('psCard');
+function psOpen(f){OBS.sel={id:f.id};psCardUpdate();psCard.hidden=false;psCard.focus({preventScroll:true});mapDirty.lines=1;sched()}
+function psClose(){OBS.sel=null;if(psCard)psCard.hidden=true;mapDirty.lines=1;sched()}
+function psTrack(id){if(OBS.tracks.has(id))return OBS.tracks.get(id);
+  if(SRC.mode==='synthetic'){const rows=[];for(let t=Math.max(0,S.t-6);t<=Math.min(NT-1,S.t+6)&&STEPS[t]<=SYN_OBS_HOURS;t++){const d=synPS(t),f=d.features.find(q=>q.id===id);if(f)rows.push({valid:vt(t).toISOString(),...f})}OBS.tracks.set(id,rows);return rows}
+  OBS.tracks.set(id,undefined);getJSON(`${API}/probsevere/track?id=${enc(id)}`).then(js=>OBS.tracks.set(id,js.track)).catch(()=>OBS.tracks.set(id,[])).finally(()=>psCardUpdate());return undefined}
+function spark(rows){if(!rows||rows.length<2)return'<p class="pslow">History needs two or more stored times.</p>';
+  const W=260,H=70,t0=Date.parse(rows[0].valid),t1=Date.parse(rows[rows.length-1].valid)||t0+1,X=t=>6+(Date.parse(t)-t0)/(t1-t0||1)*(W-12),Y=v=>H-6-(v||0)/100*(H-14);
+  const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="${k==='ps'?2.2:1.4}" points="${rows.map(r=>`${X(r.valid).toFixed(1)},${Y(r[k]).toFixed(1)}`).join(' ')}"/>`;
+  const now=rows.findIndex(r=>Math.abs(Date.parse(r.valid)-vt(S.t))<OBS_TOL*6e4);
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Probability history for this storm object">
+    <line x1="6" x2="${W-6}" y1="${Y(50)}" y2="${Y(50)}" stroke="rgba(255,255,255,.15)" stroke-dasharray="3 3"/>${line('tor','#c084fc')}${line('wind','#60a5fa')}${line('hail','#34d399')}${line('ps','#ff4d8d')}
+    ${now>=0?`<line x1="${X(rows[now].valid)}" x2="${X(rows[now].valid)}" y1="4" y2="${H-4}" stroke="#fff" stroke-width="1"/>`:''}</svg>
+    <div class="pskey"><span style="--c:#ff4d8d">Any</span><span style="--c:#34d399">Hail</span><span style="--c:#60a5fa">Wind</span><span style="--c:#c084fc">Tor</span><span>${new Date(rows[0].valid).toISOString().slice(11,16)}–${new Date(rows[rows.length-1].valid).toISOString().slice(11,16)}Z</span></div>`}
+function psCardUpdate(){if(!OBS.sel||!psCard)return;const d=psAt(S.t),f=d&&d.features?d.features.find(q=>q.id===OBS.sel.id):null,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const bar=(lab,v,c)=>`<div class="psbar"><span>${lab}</span><i><b style="width:${clamp(v||0,0,100)}%;background:${c}"></b></i><em>${v==null?'—':Math.round(v)+'%'}</em></div>`;
+  let body;
+  if(!f)body=`<p class="pslow">Object ${esc(OBS.sel.id)} is not in the ProbSevere file for this time.</p>`;
+  else{const[md,ms]=f.u!=null?dirSpd(f.u,f.v):[NaN,NaN],fact=(k,v)=>v==null||v!==v?'':`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    body=bar('Any severe',f.ps,psColor(f.ps||0))+bar('Hail',f.hail,'#34d399')+bar('Wind',f.wind,'#60a5fa')+bar('Tornado',f.tor,'#c084fc')+
+      `<dl class="psfacts">${fact('MESH',f.mesh_in!=null?f.mesh_in.toFixed(2)+' in':null)}${fact('Max comp. refl.',f.compref!=null?Math.round(f.compref)+' dBZ':null)}${fact('Max 0–2 km AzShear',f.maxllaz!=null?(f.maxllaz*1000).toFixed(1)+'×10⁻³ s⁻¹':null)}
+        ${fact('MLCAPE',f.mlcape!=null?Math.round(f.mlcape)+' J/kg':null)}${fact('Eff. bulk shear',f.ebshear!=null?Math.round(f.ebshear)+' kt':null)}${fact('0–1 km SRH',f.srh01!=null?Math.round(f.srh01)+' m²/s²':null)}
+        ${fact('Flash rate',f.flash_rate!=null?Math.round(f.flash_rate)+' /min':null)}${fact('Motion',ms===ms?`${pad(Math.round(md/10)*10%360||360,3)}° ${Math.round(ms*KT)} kt`:null)}${fact('Centre',f.lat!=null?fmtLL(f.lat,f.lon):null)}</dl>`+
+      (f.lines&&f.lines.length?`<details><summary>Product lines</summary><pre>${f.lines.map(esc).join('\n')}</pre></details>`:'')}
+  const tr=psTrack(OBS.sel.id),src=SRC.mode==='synthetic'?'Synthetic ProbSevere (demo)':'NOAA ProbSevere v3';
+  psCard.innerHTML=`<div class="psh"><b>${esc(src)} · object ${esc(OBS.sel.id)}</b><button class="psx" aria-label="Close">×</button></div>${body}<div class="pssub">History${tr===undefined?' (loading…)':''}</div>${tr===undefined?'':spark(tr)}<p class="psnote">Probabilities of severe weather in the next 60 minutes.</p>`;
+  psCard.querySelector('.psx').onclick=psClose}
+psCard.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();psClose()}});
+subscribe(ch=>{if(ch.t&&OBS.sel)psCardUpdate()});
+window.__wxObs={OBS,psAt,obsGrid,obsStatus,proj:(lo,la)=>proj(lo,la)}; // for tests
+
 /* ================= 3D scene: procedural weather from the model column =================
    wxState() turns the column at X Y T into categorical weather, organised like CIGI 3.3 Weather
    Control (§4.1.12) layers: ground fog, up to three cloud layers, precipitation. The Three.js
@@ -1216,10 +1359,14 @@ function paintTexture(Gd){
   const lonOf=i=>-180+(i0+i+.5)*360/TW,latOf=j=>90-(j0+j+.5)*180/TH;
   const keep=G;G=Gd;
   try{
-    x.putImageData(rasterField(Gd,x,w,h,lonOf,latOf,0),i0,j0);
+    const Gf=fieldGridFor(Gd,S.t);
+    if(Gf&&Gf!==Gd){ // observed layer: paint over the observation grid's own footprint
+      const og=Gf.g,oi0=Math.max(0,Math.floor((og.lon0+180)/360*TW)),oi1=Math.min(TW,Math.ceil((og.lon0+(og.nx-1)*og.dlon+180)/360*TW)),oj0=Math.max(0,Math.floor((90-(og.lat0+(og.ny-1)*og.dlat))/180*TH)),oj1=Math.min(TH,Math.ceil((90-og.lat0)/180*TH));
+      if(oi1>oi0&&oj1>oj0)x.putImageData(rasterField(Gf,x,oi1-oi0,oj1-oj0,i=>-180+(oi0+i+.5)*360/TW,j=>90-(oj0+j+.5)*180/TH,0),oi0,oj0)}
+    else if(Gf)x.putImageData(rasterField(Gd,x,w,h,lonOf,latOf,0),i0,j0);
     const o=ov(),fills=rasterFills(Gd,x,o,w,h,lonOf,latOf);
     if(fills){const t=paintTexture.tmp||(paintTexture.tmp=document.createElement('canvas'));t.width=w;t.height=h;t.getContext('2d').putImageData(fills,0,0);x.drawImage(t,i0,j0)}
-    x.save();x.lineJoin='round';x.scale(1,1);drawProducts(x,o,EQP);x.restore();
+    x.save();x.lineJoin='round';drawProducts(x,o,EQP);x.restore();if(OBS.on)drawProbSevere(x,EQP);
   }finally{G=keep}
   GL.fieldTex.needsUpdate=true}
 
@@ -1318,7 +1465,7 @@ function frameGlobe(now){GL.raf=0;if(!GL.ready||!GL.visible||document.hidden)ret
   if(GL.fly){const f=GL.fly,k=clamp((now-f.t0)/700,0,1),e=k<.5?2*k*k:1-(-2*k+2)**2/2;GL.clat=lerp(f.from.lat,f.to.lat,e);GL.clon=f.from.lon+f.dl*e;GL.dist=lerp(f.from.dist,f.to.dist,e);if(k>=1)GL.fly=null;anim=true;GL.dirty=true}
   else if(!GL.drag&&(Math.abs(GL.vx)+Math.abs(GL.vy))>1e-4&&!reduceMotion){GL.clon+=GL.vx*dt*1000/Math.max(.25,Math.cos(GL.clat*D2R));GL.clat=clamp(GL.clat+GL.vy*dt*1000,-85,85);GL.vx*=Math.pow(.04,dt);GL.vy*=Math.pow(.04,dt);anim=true;GL.dirty=true}
   // texture follows the shared grid, layer and products
-  const Gd=grid(S.z,S.t),tk=Gd?[layer,JSON.stringify(ov()),S.z,S.t,SRC.mode,SRC.model,SRC.run,SYNG].join('|'):'';
+  const Gd=grid(S.z,S.t),Go=LAYERS[layer].obs?obsGrid(S.t):null,Po=OBS.on?psAt(S.t):null,tk=Gd?[layer,JSON.stringify(ov()),S.z,S.t,SRC.mode,SRC.model,SRC.run,SYNG,!!Go,!!Po,OBS.on,OBS.sel&&OBS.sel.id].join('|'):'';
   if(Gd&&(tk!==GL.texKey||Gd!==GL.texG)){GL.texKey=tk;GL.texG=Gd;paintTexture(Gd);GL.dirty=true}
   if(GL.dirty){placeCamera();updateMarker();GL.U.night.value=1;GL.R.render(GL.scene,GL.cam);drawBezel();glTagUpdate();GL.dirty=false}
   kickGlobe()}

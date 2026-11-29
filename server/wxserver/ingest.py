@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from . import era5
+from . import era5, mrms
 from . import idx as idxmod
 from . import thermo
 from .config import Settings, get_settings
@@ -255,6 +255,18 @@ async def main_async(argv: list[str] | None = None) -> None:
         last_gc = 0.0
         while True:
             for mid in ids:
+                if mid == mrms.MODEL_ID:  # observations: fill the retention window ending now (or at --run)
+                    try:
+                        end = None
+                        if a.run and a.run != "latest":
+                            end = datetime.strptime(a.run, "%Y%m%d%H%M" if len(a.run) == 12 else "%Y%m%d%H").replace(tzinfo=timezone.utc)
+                        n = await mrms.ingest_window(s, store, fetcher, end)
+                        log.info("mrms: %d new sample times", n)
+                    except Exception:
+                        log.exception("mrms: ingest failed")
+                        if a.mode == "once":
+                            raise
+                    continue
                 if mid == era5.MODEL_ID:
                     try:
                         run = datetime.strptime(a.run, "%Y%m%d%H").replace(tzinfo=timezone.utc) if a.run and a.run != "latest" else await asyncio.to_thread(era5.latest_run, s)

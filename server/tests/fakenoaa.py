@@ -118,6 +118,8 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if "list-type=2" in self.path:  # S3 ListObjectsV2, paginated (FAKE_MAX_KEYS forces small pages in tests)
+            return self._list()
         path = self.translate_path(self.path)
         if not os.path.isfile(path):
             self.send_error(404)
@@ -138,6 +140,30 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _list(self):
+        from urllib.parse import parse_qs, urlparse
+        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        prefix, after = q.get("prefix", ""), q.get("continuation-token", "")
+        cap = min(int(q.get("max-keys", 1000)), int(os.environ.get("FAKE_MAX_KEYS", 1000)))
+        base = Path(self.directory)
+        keys = sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file() and str(p.relative_to(base)).startswith(prefix))
+        keys = [k for k in keys if k > after]
+        page, more = keys[:cap], len(keys) > cap
+        body = _list_xml(page, prefix, more, page[-1] if more else None)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/xml")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def _list_xml(keys: list[str], prefix: str, truncated: bool, token: str | None) -> bytes:
+    from xml.sax.saxutils import escape
+    items = "".join(f"<Contents><Key>{escape(k)}</Key></Contents>" for k in keys)
+    nxt = f"<NextContinuationToken>{escape(token)}</NextContinuationToken>" if token else ""
+    return (f'<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+            f"<Prefix>{escape(prefix)}</Prefix><KeyCount>{len(keys)}</KeyCount><IsTruncated>{'true' if truncated else 'false'}</IsTruncated>{nxt}{items}</ListBucketResult>").encode()
 
 
 def serve(root: Path) -> tuple[str, http.server.ThreadingHTTPServer]:

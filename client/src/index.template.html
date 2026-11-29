@@ -63,6 +63,16 @@ button,select{font:inherit;color:inherit}
 .legend canvas{position:static;display:block;width:100%;height:10px;border-radius:3px}
 .legend .tk{position:relative;height:16px;font-size:12px;color:#b8c6d0;font-variant-numeric:tabular-nums}
 .legend .tk span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.obstag{left:50%;bottom:64px;transform:translateX(-50%);padding:4px 10px;font-size:12px;white-space:nowrap}
+.layers .lh.lobs{margin-top:8px}
+.pscard{left:12px;top:64px;width:min(300px,calc(100% - 24px));max-height:calc(100% - 230px);overflow:auto;padding:10px 12px;font-size:13px;z-index:5}
+.pscard:focus-visible{outline:2px solid var(--acc)}
+.pscard .psh{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}.pscard .psh b{font-size:13px;line-height:1.3}
+.pscard .psx{border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+.psbar{display:grid;grid-template-columns:78px 1fr 36px;align-items:center;gap:6px;margin:3px 0}.psbar i{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.psbar b{display:block;height:100%}.psbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.psfacts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0}.psfacts dt{font-size:11px;opacity:.7}.psfacts dd{margin:0;font-variant-numeric:tabular-nums}
+.pscard details{margin:4px 0}.pscard pre{white-space:pre-wrap;font-size:11px;margin:4px 0}.pssub{font-weight:600;margin-top:6px}.pslow,.psnote{opacity:.7;font-size:12px;margin:4px 0}
+.pskey{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;opacity:.85}.pskey span[style]::before{content:"";display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;background:var(--c)}
 .when{left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;font-size:14px;white-space:nowrap;text-align:center}
 .when b{color:#fff;font-weight:600}.when small{display:block;font-size:12px;color:#9fb0bc}
 .pin{position:absolute;z-index:2;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid var(--acc);background:rgba(255,46,126,.25);box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
@@ -143,6 +153,8 @@ footer code{font-size:12px}
   <div class="ov ladder glass" id="ladder" aria-label="Level shown (set from Skew-T or meteogram)"></div>
   <div class="ov legend glass"><div class="lt"><span id="lgName"></span><span id="lgUnit"></span></div><canvas id="lgBar" width="300" height="10"></canvas><div class="tk" id="lgTicks"></div><div class="prodlg" id="prodLg"></div></div>
   <div class="ov when glass" id="when"></div>
+  <div class="ov obstag glass" id="obsTag" hidden aria-live="polite"></div>
+  <div class="ov pscard glass" id="psCard" hidden tabindex="-1" role="dialog" aria-label="ProbSevere storm object"></div>
 </section>
 
 <section class="globe">
@@ -426,7 +438,11 @@ const LAYERS={
   clouds:{name:'Clouds',unit:'%',f:'CF',stops:[[0,[38,52,70]],[0.2,[70,84,104]],[0.5,[132,142,156]],[0.8,[196,201,208]],[1,[240,242,245]]],ticks:[0,0.25,0.5,0.75,1],tl:v=>Math.round(v*100)},
   precip:{name:'Rain, snow',unit:'mm/h',f:'PR',stops:[[0,[42,52,72]],[0.15,[58,96,150]],[0.6,[60,150,170]],[1.5,[70,180,110]],[3,[230,220,60]],[5,[235,140,40]],[8,[205,40,60]],[12,[160,40,170]]],ticks:[0,1.5,3,5,8,12],tl:v=>v},
   cape:{name:'CAPE',unit:'J/kg',f:'CAPE',remote:1,stops:[[0,[38,52,70]],[100,[55,85,130]],[500,[60,150,130]],[1000,[200,200,70]],[2000,[235,140,40]],[3000,[210,50,60]],[4500,[170,40,170]]],ticks:[0,1000,2000,3000,4500],tl:v=>v},
-  refc:{name:'Radar',unit:'dBZ',f:'REFC',remote:1,nanLow:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v}
+  refc:{name:'Radar',unit:'dBZ',f:'REFC',remote:1,nanLow:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v},
+  // observed (MRMS), matched to the valid time; fields come from obsGrid() instead of the model grid
+  mrms:{name:'Radar (MRMS)',unit:'dBZ',f:'OR',obs:1,stops:[[0,[30,40,55]],[5,[40,62,96]],[15,[40,140,180]],[25,[40,185,80]],[35,[240,220,40]],[45,[240,130,30]],[55,[210,30,40]],[65,[200,60,200]]],ticks:[5,20,35,50,65],tl:v=>v},
+  mesh:{name:'Hail size (MESH)',unit:'mm',f:'OM',obs:1,stops:[[0,[30,40,55]],[4,[60,110,170]],[13,[70,190,120]],[25,[240,220,40]],[38,[240,130,30]],[50,[210,30,40]],[75,[200,60,200]]],ticks:[0,13,25,38,50,75],tl:v=>v},
+  rot:{name:'Rotation track',unit:'×10⁻³ s⁻¹',f:'OZ',obs:1,stops:[[0,[30,40,55]],[3,[60,80,115]],[5,[120,170,200]],[7,[240,220,40]],[10,[240,130,30]],[13,[210,30,40]],[16,[200,60,200]]],ticks:[0,4,8,12,16],tl:v=>v}
 };
 for(const k in LAYERS){const L=LAYERS[k],lo=L.stops[0][0],hi=L.stops[L.stops.length-1][0],lut=new Uint8ClampedArray(256*3);
   for(let i=0;i<256;i++){const v=lo+(hi-lo)*i/255;let s=1;while(s<L.stops.length-1&&L.stops[s][0]<v)s++;const[a,ca]=L.stops[s-1],[b,cb]=L.stops[s],f=clamp((v-a)/(b-a||1),0,1);for(let q=0;q<3;q++)lut[i*3+q]=ca[q]+(cb[q]-ca[q])*f}
@@ -468,7 +484,8 @@ function rasterField(Gd,ox,w,h,lonOf,latOf,bgA=255){
 function drawField(){
   const sc=3,w=Math.ceil(MW/sc),h=Math.ceil(MH/sc);
   const off=drawField.off||(drawField.off=document.createElement('canvas'));off.width=w;off.height=h;const ox=off.getContext('2d');
-  ox.putImageData(rasterField(G,ox,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k)),0,0);
+  const Gf=fieldGridFor(G,S.t);
+  if(Gf)ox.putImageData(rasterField(Gf,ox,w,h,i=>view.clon+((i+.5)*sc-MW/2)/view.k,j=>imY(view.cy-((j+.5)*sc-MH/2)/view.k)),0,0);else{ox.fillStyle='rgb(11,15,20)';ox.fillRect(0,0,w,h)}
   const{x}=fitCanvas(cF);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(off,0,0,w*sc,h*sc);
 }
 /* ================= standard level products =================
@@ -510,7 +527,7 @@ function drawContours(x,A,key,levels,style,fmt,labels,pri,P=MAPP){
   const g=G.g,pg=(i,j)=>P.proj(g.lon0+i*g.dlon,g.lat0+j*g.dlat),every=Math.max(46,Math.round(g.nx/3)),MW=P.W,MH=P.H;
   for(const lv of levels){const seg=segsOf(G,A,key,lv);if(!seg.length)continue;const st=style(lv);x.strokeStyle=st.c;x.lineWidth=st.w;x.setLineDash(st.d||[]);x.beginPath();
     for(let q=0;q<seg.length;q+=2){const a=pg(seg[q][0],seg[q][1]),b=pg(seg[q+1][0],seg[q+1][1]);if(Math.abs(a[0]-b[0])>MW/2)continue;x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}x.stroke();
-    if(fmt)for(let q=0;q<seg.length;q+=every){const a=pg((seg[q][0]+seg[q+1][0])/2,(seg[q][1]+seg[q+1][1])/2);if(a[0]>30&&a[1]>30&&a[0]<MW-90&&a[1]<MH-30)labels.push([a[0],a[1],fmt(lv),st.lc||'#fff',pri])}}
+    if(fmt)for(let q=0;q+1<seg.length;q+=2*Math.ceil(every/2)){const a=pg((seg[q][0]+seg[q+1][0])/2,(seg[q][1]+seg[q+1][1])/2);if(a[0]>30&&a[1]>30&&a[0]<MW-90&&a[1]<MH-30)labels.push([a[0],a[1],fmt(lv),st.lc||'#fff',pri])}}
   x.setLineDash([])}
 function stepLevels(lo,hi,iv,from){const out=[];if(!(hi>=lo))return out;for(let v=Math.ceil(Math.max(lo,from??-Infinity)/iv)*iv;v<=hi;v+=iv)out.push(+v.toFixed(6));return out}
 function drawFills(x,o){
@@ -566,6 +583,7 @@ function drawLines(){
   // domain frame
   const[a0,b0]=proj(DOM.lon0,mLat1()),[a1,b1]=proj(DOM.lon1,mLat0());x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([4,4]);x.strokeRect(a0,b0,a1-a0,b1-b0);x.setLineDash([]);
   if(G)drawProducts(x,o);
+  if(OBS.on)drawProbSevere(x);
   // stations
   x.font=`500 11px ${FONT}`;x.textAlign='left';x.textBaseline='middle';
   for(const s of STN){const[a,b]=proj(s[3],s[2]);if(a<0||b<0||a>MW||b>MH)continue;x.fillStyle='#fff';x.beginPath();x.arc(a,b,2.4,0,7);x.fill();if(view.k>9){x.lineWidth=3;x.strokeStyle='rgba(10,14,20,.7)';x.strokeText(s[0],a+5,b);x.fillText(s[0],a+5,b)}}
@@ -585,10 +603,12 @@ function legend(){const L=LAYERS[layer],cv=document.getElementById('lgBar'),x=cv
   document.getElementById('lgName').textContent=L.name+(layer==='precip'||layer==='refc'?' (surface)':layer==='cape'?' (surface-based)':layer==='clouds'&&!S.z?' (total)':'');document.getElementById('lgUnit').textContent=L.unit;
   const tk=document.getElementById('lgTicks');tk.replaceChildren(...L.ticks.map(v=>{const s=document.createElement('span');s.style.left=clamp((v-L.lo)/(L.hi-L.lo)*100,3,96)+'%';s.textContent=L.tl(v);return s}))}
 const layerBtns=document.getElementById('layers');
-layerBtns.innerHTML='<div class="lcol"><div class="lh">Layer</div>'+Object.entries(LAYERS).map(([k,L])=>`<button data-l="${k}" aria-pressed="${k===layer}"${L.remote?' data-remote hidden':''}>${L.name}</button>`).join('')+
-  '</div><div class="lcol"><div class="lh">Overlays</div><button class="tog" data-o="auto" aria-pressed="true" title="Standard analysis products for the selected level">Standard</button>'+OVL.map(([k,n])=>`<button class="tog ovx" data-o="${k}">${n}</button>`).join('')+`<button class="tog" data-t="part" aria-pressed="${showPart}">Particles</button></div>`;
+const lbtn=([k,L])=>`<button data-l="${k}" aria-pressed="${k===layer}"${L.remote?' data-remote hidden':''}${L.obs?' data-obs':''}>${L.name}</button>`;
+layerBtns.innerHTML='<div class="lcol"><div class="lh">Layer</div>'+Object.entries(LAYERS).filter(([,L])=>!L.obs).map(lbtn).join('')+'<div class="lh lobs" data-obs>Observed</div>'+Object.entries(LAYERS).filter(([,L])=>L.obs).map(lbtn).join('')+
+  '</div><div class="lcol"><div class="lh">Overlays</div><button class="tog" data-o="auto" aria-pressed="true" title="Standard analysis products for the selected level">Standard</button>'+OVL.map(([k,n])=>`<button class="tog ovx" data-o="${k}">${n}</button>`).join('')+`<button class="tog" data-t="ps" data-obs aria-pressed="true" title="NOAA ProbSevere v3 storm objects at the valid time">ProbSevere</button><button class="tog" data-t="part" aria-pressed="${showPart}">Particles</button></div>`;
 layerBtns.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.l){layer=b.dataset.l;for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q===b);mapDirty.field=1;if(SRC.mode!=='synthetic')mapDirty.grid=1;legend()}
   else if(b.dataset.o){const k=b.dataset.o;if(k==='auto'){ovAuto=!ovAuto;if(!ovAuto)ovMan={...stdProducts(levP())}}else{if(ovAuto){ovMan={...stdProducts(levP())};ovAuto=false}ovMan[k]=!ovMan[k]}mapDirty.field=1;if(SRC.mode!=='synthetic')mapDirty.grid=1}
+  else if(b.dataset.t==='ps'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);OBS.on=on;if(!on)psClose();if(window.__wxGlobe)window.__wxGlobe.GL.texKey=''}
   else{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);showPart=on;if(!on)fitCanvas(cP).x.clearRect(0,0,MW,MH)}mapDirty.lines=1;sched()});
 const ladder=document.getElementById('ladder');
 function buildLadder(){ladder.innerHTML='<p>Level<br>from Skew-T</p>'+[...PL].reverse().map((p,i)=>`<div data-z="${PL.length-i}"${[1000,925,850,700,500,400,300,250,200,150,100].includes(p)?'':' class="minor"'}>${p}h</div>`).join('')+'<div data-z="0">Surface</div>'}
@@ -604,6 +624,7 @@ mapEl.addEventListener('pointermove',e=>{if(!drag||!pts.has(e.pointerId))return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;mapEl.classList.add('drag');
   view.clon=drag.clon-dx/view.k;view.cy=drag.cy+dy/view.k;clampView();mapDirty.all=1;sched()});
 mapEl.addEventListener('pointerup',e=>{if(!drag)return;pts.delete(e.pointerId);mapEl.classList.remove('drag');
+  if(!drag.moved&&!e.target.closest('.ov')&&OBS.on){const r=mapEl.getBoundingClientRect(),f=psHit(e.clientX-r.left,e.clientY-r.top);if(f){setState({lat:+f.lat.toFixed(2),lon:+f.lon.toFixed(2)},'map');psOpen(f);if(!pts.delete(e.pointerId)||!pts.size)drag=null;mapEl.classList.remove('drag');return}}
   if(!drag.moved&&!e.target.closest('.ov')){const r=mapEl.getBoundingClientRect(),[lon,lat]=unproj(e.clientX-r.left,e.clientY-r.top);if(lon>DOM.lon0&&lon<DOM.lon1&&lat>DOM.lat0&&lat<DOM.lat1){const st=STN.find(s=>{const[a,b]=proj(s[3],s[2]);return Math.hypot(a-(e.clientX-r.left),b-(e.clientY-r.top))<8});setState(st?{lat:st[2],lon:st[3]}:{lat:+lat.toFixed(2),lon:+lon.toFixed(2)},'map')}}
   if(!pts.size)drag=null});
 mapEl.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);drag=null;mapEl.classList.remove('drag')});
@@ -628,7 +649,9 @@ function renderMap(){if(!MW||!MH)return;if(mapDirty.all||mapDirty.grid){const ng
   if(G&&(mapDirty.all||mapDirty.grid||mapDirty.field))drawField();
   if(G&&(mapDirty.all||mapDirty.grid||mapDirty.lines))drawLines();
   if(mapDirty.all)resetParts();
-  placePin();ladderUpd();whenUpd();for(const k in mapDirty)delete mapDirty[k]}
+  placePin();ladderUpd();whenUpd();obsTagUpd();for(const k in mapDirty)delete mapDirty[k]}
+function obsButtons(){const ok=typeof obsAvail==='function'&&obsAvail();for(const b of layerBtns.querySelectorAll('[data-obs]'))b.hidden=!ok;if(!ok&&LAYERS[layer].obs){layer='wind';for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q.dataset.l==='wind');legend()}}
+function obsTagUpd(){const el=document.getElementById('obsTag');if(typeof obsStatus!=='function')return;const show=LAYERS[layer].obs||(OBS.on&&obsAvail()&&inMRMS());const t=show?obsStatus(S.t):'';el.hidden=!t;if(el.textContent!==t)el.textContent=t}
 
 /* ================= SKEW-T ================= */
 const skFig=document.getElementById('skewFig'),cSk=document.getElementById('cSkew'),cSkO=document.getElementById('cSkewO');
@@ -872,16 +895,17 @@ function applySource(){
       :`Live ${m.name} from NOAA, ingested by wxserver into Icechunk. CAPE, CIN, LCL, LFC, EL and lifted index are computed with nzthermo.`}
   NT=STEPS.length;SRC.points.clear();SRC.grids.clear();G=null;
   for(const b of layerBtns.querySelectorAll('[data-remote]'))b.hidden=SRC.mode==='synthetic';
+  obsButtons();
   if(SRC.mode==='synthetic'&&LAYERS[layer].remote){layer='wind';for(const q of layerBtns.querySelectorAll('[data-l]'))q.setAttribute('aria-pressed',q.dataset.l==='wind')}
   buildLadder();
   S.lat=clamp(S.lat,DOM.lat0+0.5,DOM.lat1-0.5);S.lon=clamp(S.lon,DOM.lon0+0.5,DOM.lon1-0.5);
   S.z=oldP?(PL.indexOf(oldP)+1||(PL.indexOf(500)+1)||1):0;S.t=clamp(S.t,0,NT-1);
-  fillGoto();legend();fitView();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
+  fillGoto();legend();fitView();if(typeof obsReset==='function')obsReset();mapDirty.all=1;sk.base=sk.over=mt.base=mt.over=1;
   for(const f of subs)f({lat:1,lon:1,z:1,t:1},'source')}
 selM.addEventListener('change',()=>{if(selM.value.startsWith('synthetic')){SRC.mode='synthetic';SRC.model=null;SRC.syn=selM.value==='synthetic:global'?'global':'conus'}else{SRC.mode='remote';SRC.model=selM.value;SRC.run=SRC.cat.find(m=>m.id===SRC.model).runs[0].run}fillRuns();setStatus('');applySource()});
 selR.addEventListener('change',()=>{SRC.run=selR.value;applySource()});
 async function refreshCatalog(first){
-  let cat;try{cat=(await getJSON(API+'/catalog',first?4000:15000)).models.filter(m=>m.runs.length)}catch(e){if(!first)setStatus('Server unreachable');return}
+  let cat;try{const js=await getJSON(API+'/catalog',first?4000:15000);cat=js.models.filter(m=>m.runs.length);const o=js.obs||null;if(JSON.stringify(o&&o.times)!==JSON.stringify(SRC.obs&&SRC.obs.times)){SRC.obs=o;if(typeof obsReset==='function'){OBS.grids.clear();OBS.ps.clear();OBS.tracks.clear();obsButtons()}mapDirty.all=1;sched()}}catch(e){if(!first)setStatus('Server unreachable');return}
   if(!cat.length){if(first){document.getElementById('srcPick').hidden=false;selM.innerHTML=SYN_OPTS;setStatus('Server is up; no runs ingested yet')}SRC.cat=cat;return}
   SRC.cat=cat;document.getElementById('srcPick').hidden=false;
   const cur=selM.value;selM.innerHTML=cat.map(m=>`<option value="${enc(m.id)}">${m.name.replace(/[<>&"]/g,'')}</option>`).join('')+SYN_OPTS;
@@ -892,6 +916,7 @@ async function refreshCatalog(first){
   fillRuns();if(r.fhrs.length!==STEPS.length){const t=S.t;STEPS=r.fhrs.slice();NT=STEPS.length;SRC.points.clear();document.getElementById('runInfo').textContent=`${m.name} · init ${fmtInit(r.init)} · ${PL.length} levels · ${fT(0)}–${fT(NT-1)}${r.fhrs.length<r.planned.length?' (ingesting)':''}`;S.t=clamp(t,0,NT-1);mt.base=mt.over=sk.over=1;mapDirty.grid=1;chips();sched()}}
 if(location.protocol.startsWith('http'))refreshCatalog(true).then(()=>setInterval(()=>refreshCatalog(false),60000));
 window.__wx={S,setState,column,grid,parcel,SRC,applySource};
+/*OBS*/
 /*SCENE3D*/
 /*GLOBE*/
 }

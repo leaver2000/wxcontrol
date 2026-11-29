@@ -88,10 +88,14 @@ function paintTexture(Gd){
   const lonOf=i=>-180+(i0+i+.5)*360/TW,latOf=j=>90-(j0+j+.5)*180/TH;
   const keep=G;G=Gd;
   try{
-    x.putImageData(rasterField(Gd,x,w,h,lonOf,latOf,0),i0,j0);
+    const Gf=fieldGridFor(Gd,S.t);
+    if(Gf&&Gf!==Gd){ // observed layer: paint over the observation grid's own footprint
+      const og=Gf.g,oi0=Math.max(0,Math.floor((og.lon0+180)/360*TW)),oi1=Math.min(TW,Math.ceil((og.lon0+(og.nx-1)*og.dlon+180)/360*TW)),oj0=Math.max(0,Math.floor((90-(og.lat0+(og.ny-1)*og.dlat))/180*TH)),oj1=Math.min(TH,Math.ceil((90-og.lat0)/180*TH));
+      if(oi1>oi0&&oj1>oj0)x.putImageData(rasterField(Gf,x,oi1-oi0,oj1-oj0,i=>-180+(oi0+i+.5)*360/TW,j=>90-(oj0+j+.5)*180/TH,0),oi0,oj0)}
+    else if(Gf)x.putImageData(rasterField(Gd,x,w,h,lonOf,latOf,0),i0,j0);
     const o=ov(),fills=rasterFills(Gd,x,o,w,h,lonOf,latOf);
     if(fills){const t=paintTexture.tmp||(paintTexture.tmp=document.createElement('canvas'));t.width=w;t.height=h;t.getContext('2d').putImageData(fills,0,0);x.drawImage(t,i0,j0)}
-    x.save();x.lineJoin='round';x.scale(1,1);drawProducts(x,o,EQP);x.restore();
+    x.save();x.lineJoin='round';drawProducts(x,o,EQP);x.restore();if(OBS.on)drawProbSevere(x,EQP);
   }finally{G=keep}
   GL.fieldTex.needsUpdate=true}
 
@@ -190,7 +194,7 @@ function frameGlobe(now){GL.raf=0;if(!GL.ready||!GL.visible||document.hidden)ret
   if(GL.fly){const f=GL.fly,k=clamp((now-f.t0)/700,0,1),e=k<.5?2*k*k:1-(-2*k+2)**2/2;GL.clat=lerp(f.from.lat,f.to.lat,e);GL.clon=f.from.lon+f.dl*e;GL.dist=lerp(f.from.dist,f.to.dist,e);if(k>=1)GL.fly=null;anim=true;GL.dirty=true}
   else if(!GL.drag&&(Math.abs(GL.vx)+Math.abs(GL.vy))>1e-4&&!reduceMotion){GL.clon+=GL.vx*dt*1000/Math.max(.25,Math.cos(GL.clat*D2R));GL.clat=clamp(GL.clat+GL.vy*dt*1000,-85,85);GL.vx*=Math.pow(.04,dt);GL.vy*=Math.pow(.04,dt);anim=true;GL.dirty=true}
   // texture follows the shared grid, layer and products
-  const Gd=grid(S.z,S.t),tk=Gd?[layer,JSON.stringify(ov()),S.z,S.t,SRC.mode,SRC.model,SRC.run,SYNG].join('|'):'';
+  const Gd=grid(S.z,S.t),Go=LAYERS[layer].obs?obsGrid(S.t):null,Po=OBS.on?psAt(S.t):null,tk=Gd?[layer,JSON.stringify(ov()),S.z,S.t,SRC.mode,SRC.model,SRC.run,SYNG,!!Go,!!Po,OBS.on,OBS.sel&&OBS.sel.id].join('|'):'';
   if(Gd&&(tk!==GL.texKey||Gd!==GL.texG)){GL.texKey=tk;GL.texG=Gd;paintTexture(Gd);GL.dirty=true}
   if(GL.dirty){placeCamera();updateMarker();GL.U.night.value=1;GL.R.render(GL.scene,GL.cam);drawBezel();glTagUpdate();GL.dirty=false}
   kickGlobe()}
