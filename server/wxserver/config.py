@@ -25,7 +25,12 @@ class Settings(BaseSettings):
     s3_conditional_writes: bool = True
 
     # --- sources ----------------------------------------------------------------------------
-    models: str = "hrrr,rrfs"
+    models: str = "hrrr,rrfs,era5"
+    # ERA5 from ARCO-ERA5 (public, anonymous). A local path or http(s) URL to a Zarr store also works.
+    era5_url: str = "gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
+    era5_hours: str = "0,6,12,18"  # analysis hours stored per day
+    era5_stride: int = 2  # thinning of the 0.25° grid (2 = 0.5°)
+    era5_retain_days: int = 2
     hrrr_base_url: str = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
     rrfs_base_url: str = "https://noaa-rrfs-ops-pds.s3.amazonaws.com"
     # Path templates relative to the base URL. Fields: date (YYYYMMDD), cycle (int), fhr (int), product.
@@ -61,6 +66,9 @@ class Settings(BaseSettings):
             sign = -1 if b < a else 1
             return [a + sign * i * st for i in range(n)]
         return sorted((float(x) for x in s.split(",") if x.strip()), reverse=True)
+
+    def grib_models(self) -> list[str]:
+        return [m for m in self.model_list() if m != "era5"]
 
     def model_list(self) -> list[str]:
         return [m.strip().lower() for m in self.models.split(",") if m.strip()]

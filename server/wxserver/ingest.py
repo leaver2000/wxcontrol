@@ -1,4 +1,4 @@
-"""Ingest worker: discover the latest HRRR/RRFS cycle, pull the needed GRIB2 messages with byte-range
+"""Ingest worker: discover the latest HRRR/RRFS cycle (and the latest ERA5 day, see era5.py), pull the needed GRIB2 messages with byte-range
 requests, decode them, derive nzthermo fields, and commit each forecast hour to Icechunk.
 
     python -m wxserver.ingest loop                          # follow new cycles (compose service)
@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
+from . import era5
 from . import idx as idxmod
 from . import thermo
 from .config import Settings, get_settings
@@ -247,13 +248,29 @@ async def main_async(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     s = get_settings()
     specs = registry(s)
-    ids = a.model or list(specs)
+    ids = a.model or s.model_list()
     store = WxStore(s)
     fetcher = Fetcher(s.http_concurrency, s.http_timeout, s.merge_gap_bytes)
     try:
         last_gc = 0.0
         while True:
             for mid in ids:
+                if mid == era5.MODEL_ID:
+                    try:
+                        run = datetime.strptime(a.run, "%Y%m%d%H").replace(tzinfo=timezone.utc) if a.run and a.run != "latest" else await asyncio.to_thread(era5.latest_run, s)
+                        if run is None:
+                            log.warning("era5: no complete day in the store")
+                            continue
+                        n = await era5.ingest_run(run, s, store, _parse_fhrs(a.fhr))
+                        log.info("era5 %s: %d new analysis hours", run_key(run), n)
+                    except Exception:
+                        log.exception("era5: ingest failed")
+                        if a.mode == "once":
+                            raise
+                    continue
+                if mid not in specs:
+                    log.error("unknown model %s (have %s, era5)", mid, ", ".join(specs))
+                    continue
                 spec = specs[mid]
                 try:
                     if a.run and a.run != "latest":

@@ -69,7 +69,7 @@ function wxState(col){
   const sky=clouds.length?clouds.map(c=>`${coverCode(oktas(c.cf))}${pad(Math.round(c.base*3.28084/100),3)}${c.type===CT.CB?'CB':c.tcu?'TCU':''}`).join(' '):'SKC';
   const tt=v=>(v<0?'M':'')+pad(Math.round(Math.abs(v)));
   const metar=`${wind} ${vstr}${wx?' '+wx:''} ${sky} ${tt(s.T)}/${tt(s.Td)} A${Math.round(col.mslp*0.0295300*100)}`;
-  const sun=sunPos(vt(S.t),S.lat,S.lon);
+  const sun=col.sun||sunPos(vt(S.t),S.lat,S.lon); // server: torch_spa via /api/point; synthetic: in the browser
   return{clouds,conv,ptype,intensity,pr,fog,vis,lightning,obs,sun,cat,ceil,metar,sfc:s,h,mslp:col.mslp,cape,snowCover:s.T<=0.5&&(ptype==='SN'||s.snow)}}
 function cigiJSON(st){ // weather-control-style records; enumerations as in CIGI 3.3 §4.1.12
   const msl=v=>Math.round(v+st.h),out=[],wd=(d,s)=>({wind_direction_deg:Math.round(d),horizontal_wind_speed_mps:+s.toFixed(1)});
@@ -228,6 +228,6 @@ function bolt(st){const T=V.T,cb=st.clouds.find(c=>c.type===CT.CB);if(!cb)return
   if(V.boltObj)disposeObj(V.boltObj);V.boltObj=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xf4f0ff,fog:false}));V.scene.add(V.boltObj)}
 document.getElementById('scCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(V.json||'');b.textContent='Copied'}catch(err){const ta=document.getElementById('scJson');ta.hidden=false;ta.value=V.json||'';ta.select();b.textContent='Select and copy below'}setTimeout(()=>b.textContent='Copy CIGI JSON',1800)});
 let sc3T=0;const scene3dUpdate=()=>{clearTimeout(sc3T);sc3T=setTimeout(buildScene,120)};
-subscribe(()=>scene3dUpdate());
+subscribe(()=>scene3dUpdate());onData(()=>scene3dUpdate());
 initScene().catch(e=>{scMsg.hidden=false;scMsg.textContent='3D view unavailable: '+(e.message||e)});
 window.__wx3d={V,wxState,cigiJSON}; // for tests

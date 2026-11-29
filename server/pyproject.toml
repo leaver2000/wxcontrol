@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wxserver"
 version = "0.1.0"
-description = "GRIB ingest (HRRR, RRFS) into Icechunk with nzthermo-derived fields, served to the Wx Analysis Console"
+description = "GRIB ingest (HRRR, RRFS) and ERA5 into Icechunk with nzthermo-derived fields, served to the Wx Analysis Console"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
@@ -18,6 +18,11 @@ dependencies = [
   "fastapi>=0.110",
   "uvicorn[standard]>=0.29",
   "pydantic-settings>=2.2",
+  # ERA5 (ARCO-ERA5 Zarr on GCS, read anonymously)
+  "xarray>=2024.10",
+  "fsspec>=2024.6",
+  "gcsfs>=2024.6",
+  "aiohttp>=3.9",
   # nzthermo is installed from GitHub; see Dockerfile (needs Cython 3.0.x, no build isolation)
 ]
 
